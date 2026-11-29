@@ -248,6 +248,26 @@
   .free-note{background:var(--black);border:1px solid var(--bordo);border-radius:12px;padding:12px 14px;margin-top:14px}
   .free-note .fn-l{font-size:11px;color:var(--red-soft);font-weight:800;letter-spacing:.05em;margin-bottom:5px;display:flex;align-items:center;gap:6px}
   .free-note .fn-v{font-size:14px;line-height:1.45}
+  /* ---------- DESCONTO ---------- */
+  .free-block.disc .ft-ic{color:#f5a524}
+  .free-block.disc.on{border-color:#a36a0a}
+  .free-block.disc.on .ft-sw{background:#d18a12;border-color:#d18a12}
+  .free-block.disc .free-type button.on{background:#5a3a06;border-color:#d18a12}
+  .disc-val{display:flex;gap:8px;align-items:stretch}
+  .disc-val .inp{flex:1;font-size:20px;font-weight:800;text-align:center}
+  .disc-chips{display:flex;gap:6px;margin:10px 0 4px;flex-wrap:wrap}
+  .disc-chips button{flex:1;min-width:52px;padding:9px 6px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line);color:#fff;font-weight:700;font-size:13px}
+  .disc-res{font-size:12.5px;color:#f5c66b;font-weight:700;margin:8px 2px 12px;min-height:16px}
+  .disc-res.err{color:var(--red-soft)}
+  .disc-note{background:var(--black);border:1px solid #6b4508;border-radius:12px;padding:12px 14px;margin-top:14px}
+  .disc-note .fn-l{font-size:11px;color:#f5a524;font-weight:800;letter-spacing:.05em;margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .disc-note .fn-v{font-size:14px;line-height:1.45}
+  .disc-mini{display:block;font-size:10.5px;font-weight:800;color:#f5a524;margin-top:1px}
+  .disc-tag{display:inline-flex;align-items:center;font-size:10px;font-weight:800;letter-spacing:.05em;padding:3px 8px;border-radius:20px;background:rgba(245,165,36,.12);color:#f5a524;border:1px solid rgba(245,165,36,.4);vertical-align:middle}
+  .strike{color:var(--muted-2);text-decoration:line-through;font-size:15px;font-weight:700;margin-right:8px}
+  .disc-row{display:flex;justify-content:space-between;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+  .disc-row .dd{color:var(--muted);font-size:12px;margin-top:2px}
+  .disc-row .dv{color:#f5a524;font-weight:800;white-space:nowrap}
 
   /* lock */
   .lock{text-align:center;padding:60px 30px 20px}
@@ -607,6 +627,12 @@
             <div class="kv mono" id="kComissao" style="color:#ffd75e">R$ 0</div>
             <div class="ks" id="kComissaoSub">0 carros acima de 10/dia</div>
           </div>
+          <div class="kpi" style="grid-column:1/-1;border-color:rgba(245,165,36,.35)">
+            <div class="kl" style="color:#f5a524">Descontos concedidos</div>
+            <div class="kv mono" id="kDesc" style="color:#f5c66b">R$ 0</div>
+            <div class="ks" id="kDescSub">nenhum desconto no período</div>
+            <div id="kDescList" style="margin-top:6px"></div>
+          </div>
         </div>
         <div class="chart"><h3 id="chartTitle">Carros por dia</h3><div class="bars" id="bars"></div></div>
       </div>
@@ -697,6 +723,24 @@
         </div>
         <label class="fld"><span class="lb">Para quem / o que foi trocado</span>
           <input class="inp" id="fFreeReason" placeholder="Ex: permuta com a padaria do Zé · cortesia p/ cliente fiel" /></label>
+      </div>
+    </div>
+    <div class="free-block disc" id="discBlock">
+      <button type="button" class="free-toggle" onclick="toggleDisc()">
+        <span class="ft-ic" id="discIc"></span>
+        <span class="ft-tx"><b>Dar desconto</b><small>Fica registrado com o motivo no Painel</small></span>
+        <span class="ft-sw"></span>
+      </button>
+      <div class="free-detail" id="discDetail" hidden>
+        <div class="free-type" id="discModeRow">
+          <button type="button" data-m="rs" onclick="setDiscMode('rs')">Em R$</button>
+          <button type="button" data-m="pct" onclick="setDiscMode('pct')">Em %</button>
+        </div>
+        <div class="disc-val"><input class="inp mono" id="fDiscVal" inputmode="decimal" placeholder="0" oninput="updateBookTotal()" /></div>
+        <div class="disc-chips" id="discChips"></div>
+        <div class="disc-res" id="discRes"></div>
+        <label class="fld"><span class="lb">Motivo do desconto (obrigatório)</span>
+          <input class="inp" id="fDiscReason" placeholder="Ex: primeira vez · cliente fiel · indicação · demora no serviço" oninput="updateBookTotal()" /></label>
       </div>
     </div>
     <div class="total-bar"><span class="l" id="bookTotalLbl">Total</span><span class="v mono" id="bookTotal">R$ 0</span></div>
@@ -868,6 +912,7 @@ const ICONS = {
   chat:'<path d="M20.5 11.6a8.3 8.3 0 0 1-12.2 7.3L3.5 20.5l1.6-4.6A8.3 8.3 0 1 1 20.5 11.6z"/><path d="M8.6 9.4c.3 2.4 2.4 4.6 5 5.2"/>',
   gift:'<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v8h14v-8"/><path d="M12 8.5v12"/><path d="M12 8.5S10.8 4.5 8.3 5.2 9 8.5 12 8.5z"/><path d="M12 8.5s1.2-4 3.7-3.3S15 8.5 12 8.5z"/>',
   swap:'<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5H16a4 4 0 0 1 4 4"/><path d="M17 20l3.5-3.5L17 13"/><path d="M20.5 16.5H8a4 4 0 0 1-4-4"/>',
+  tag:'<path d="M3 12.2V4.5A1.5 1.5 0 0 1 4.5 3h7.7l8.3 8.3a1.6 1.6 0 0 1 0 2.3l-6.9 6.9a1.6 1.6 0 0 1-2.3 0z"/><circle cx="7.8" cy="7.8" r="1.4"/><path d="M15 9.5l-5.5 5.5"/>',
 };
 function svg(name, s){ s=s||20; return `<svg class="svgic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg>`; }
 
@@ -964,9 +1009,12 @@ const store = {
 const rowFromAppt=a=>{
   const r={id:a.id,os_num:a.osNum,date:a.date,time:a.time,services:a.services,customer:a.customer,plate:a.plate,phone:a.phone,obs:a.obs,status:a.status,created_at:a.createdAt,done_at:a.doneAt};
   if(a.free){ r.free=true; r.free_type=a.freeType||null; r.free_reason=a.freeReason||null; }
+  if(!a.free && a.discount>0){ r.discount=a.discount; r.discount_reason=a.discountReason||null; }
   return r;
 };
-const apptFromRow=r=>({id:r.id,osNum:r.os_num,date:r.date,time:r.time,services:r.services||[],customer:r.customer,plate:r.plate,phone:r.phone,obs:r.obs,free:!!r.free,freeType:r.free_type||null,freeReason:r.free_reason||'',status:r.status,createdAt:r.created_at,doneAt:r.done_at});
+const apptFromRow=r=>({id:r.id,osNum:r.os_num,date:r.date,time:r.time,services:r.services||[],customer:r.customer,plate:r.plate,phone:r.phone,obs:r.obs,free:!!r.free,freeType:r.free_type||null,freeReason:r.free_reason||'',discount:Number(r.discount)||0,discountReason:r.discount_reason||'',status:r.status,createdAt:r.created_at,doneAt:r.done_at});
+// coluna de desconto ainda não criada no Supabase → erro PGRST204 / 42703
+const semColunaDesc = e => e && (e.code==='PGRST204' || e.code==='42703') && /discount/.test(e.message||'');
 const rowFromExp=e=>({id:e.id,description:e.desc,amount:e.amount,date:e.date,category:e.cat,created_at:e.createdAt||Date.now()});
 const expFromRow=r=>({id:r.id,desc:r.description,amount:Number(r.amount),date:r.date,cat:r.category,createdAt:r.created_at});
 const sbDocUrl=p=>sb.storage.from('documentos').getPublicUrl(p).data.publicUrl;
@@ -1022,7 +1070,9 @@ function timeSlots(ds){
 }
 const apptsFor = ds => store.appts.filter(a=>a.date===ds).sort((a,b)=>a.time.localeCompare(b.time));
 const svcById = id => SERVICES.find(s=>s.id===id);
-const apptTotal = a => a.services.reduce((s,id)=>s+(svcById(id)?.price||0),0);
+const apptGross = a => (a.services||[]).reduce((s,id)=>s+(svcById(id)?.price||0),0);   // valor de tabela
+const apptDesc  = a => a.free ? 0 : Math.min(Number(a.discount)||0, apptGross(a));        // desconto dado
+const apptTotal = a => apptGross(a) - apptDesc(a);                                         // o que entrou de fato
 const apptVehIcon = a => { const m=a.services.map(svcById).find(s=>s&&s.main); return m?m.icon:'drop'; };
 // só é CARRO quem tem uma das 3 lavagens; cera avulsa não conta
 const ehLavagem = a => (a.services||[]).some(id => svcById(id)?.main);
@@ -1055,7 +1105,7 @@ function renderSlots(){
           <div class="veh">${svg(apptVehIcon(a),18)}</div>
           <div class="info"><div class="nm">${a.customer||'Sem nome'} ${seloHTML(planoDoAppt(a))}</div>
             <div class="sv">${apptSvcNames(a)}${a.plate?' · '+a.plate:''}${vistoriaDe(a.id).fotos.length?'<span class="flag" title="Avaria registrada"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3L2 20h20z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg></span>':''}</div></div>
-          <div class="rgt"><div class="val mono">${a.free?`<span class="free-badge">${a.freeType==='permuta'?'PERMUTA':'CORTESIA'}</span>`:money(apptTotal(a))}</div>
+          <div class="rgt"><div class="val mono">${a.free?`<span class="free-badge">${a.freeType==='permuta'?'PERMUTA':'CORTESIA'}</span>`:money(apptTotal(a))+(apptDesc(a)?`<span class="disc-mini">−${money(apptDesc(a))} desc.</span>`:'')}</div>
             <div class="st">${a.status==='done'?'✓ concluído':'agendado'}</div></div>
         </div>`).join('');
       slot.innerHTML = label + `<div class="body">${cards}<button class="add-mini">+ adicionar neste horário</button></div>`;
@@ -1068,11 +1118,14 @@ function renderSlots(){
 
 /* ---------- BOOKING ---------- */
 function openBooking(preTime=null){
-  bookState = { services:[], time:preTime, date:ymd(selDate), free:false, freeType:'permuta' };
+  bookState = { services:[], time:preTime, date:ymd(selDate), free:false, freeType:'permuta', disc:false, discMode:'rs' };
   document.getElementById('fData').value = bookState.date;
   document.getElementById('fCliente').value=''; document.getElementById('fPlaca').value='';
   document.getElementById('fTel').value=''; document.getElementById('fObs').value='';
   const fr=document.getElementById('fFreeReason'); if(fr) fr.value='';
+  document.getElementById('fDiscVal').value=''; document.getElementById('fDiscReason').value='';
+  document.getElementById('discIc').innerHTML = svg('tag',20);
+  syncDiscUI();
   document.getElementById('fCliInfo').innerHTML='';
   // ícones + labels do bloco gratuita/permuta (SVG, sem emoji)
   document.getElementById('freeIc').innerHTML = svg('gift',20);
@@ -1082,7 +1135,44 @@ function openBooking(preTime=null){
   syncFreeUI();
   renderSvcGrid(); renderTimeGrid(); updateBookTotal(); openSheet('bookSheet');
 }
-function toggleFree(){ bookState.free = !bookState.free; syncFreeUI(); updateBookTotal(); }
+function toggleFree(){ bookState.free = !bookState.free; if(bookState.free) bookState.disc=false; syncFreeUI(); syncDiscUI(); updateBookTotal(); }
+
+/* ---------- DESCONTO ---------- */
+const parseNum = s => { const n=parseFloat(String(s||'').replace(/[^\d,.-]/g,'').replace(',','.')); return isFinite(n)?n:0; };
+// converte o que foi digitado (R$ ou %) em valor de desconto, sempre em reais
+function calcDesc(bruto, modo, txt){
+  const n = parseNum(txt); if(!n) return { valor:0, pct:0 };
+  if(n<0) return { valor:0, pct:0, erro:'Valor inválido' };
+  let valor = modo==='pct' ? Math.round(bruto*n)/100 : n;
+  if(modo==='pct' && n>100) return { valor:0, pct:0, erro:'Máximo 100%' };
+  if(valor>bruto) return { valor:0, pct:0, erro:`Maior que o total (${money(bruto)})` };
+  valor = Math.round(valor*100)/100;
+  return { valor, pct: bruto ? Math.round(valor/bruto*100) : 0 };
+}
+function chipsDesc(modo, alvo){
+  const lista = modo==='pct' ? [5,10,15,20] : [5,10,15,20];
+  return lista.map(v=>`<button type="button" onclick="document.getElementById('${alvo}').value='${v}';document.getElementById('${alvo}').dispatchEvent(new Event('input'))">${modo==='pct'?v+'%':'R$ '+v}</button>`).join('');
+}
+function toggleDisc(){
+  if(bookState.free){ toast('Lavagem gratuita/permuta não leva desconto'); return; }
+  bookState.disc=!bookState.disc; syncDiscUI(); updateBookTotal();
+  if(bookState.disc) setTimeout(()=>document.getElementById('fDiscVal').focus(),50);
+}
+function setDiscMode(m){ bookState.discMode=m; document.getElementById('fDiscVal').value=''; syncDiscUI(); updateBookTotal(); }
+function syncDiscUI(){
+  const blk=document.getElementById('discBlock');
+  blk.classList.toggle('on', bookState.disc);
+  blk.style.display = bookState.free ? 'none' : '';
+  document.getElementById('discDetail').hidden = !bookState.disc;
+  [...document.getElementById('discModeRow').children].forEach(b=>b.classList.toggle('on', b.dataset.m===bookState.discMode));
+  document.getElementById('fDiscVal').placeholder = bookState.discMode==='pct' ? '0 %' : 'R$ 0';
+  document.getElementById('discChips').innerHTML = chipsDesc(bookState.discMode,'fDiscVal');
+}
+function descontoDoForm(){
+  if(!bookState.disc || bookState.free) return { valor:0, pct:0 };
+  const bruto = bookState.services.reduce((s,id)=>s+(svcById(id)?.price||0),0);
+  return calcDesc(bruto, bookState.discMode, document.getElementById('fDiscVal').value);
+}
 function setFreeType(t){ bookState.freeType = t; syncFreeUI(); }
 function syncFreeUI(){
   document.getElementById('freeBlock').classList.toggle('on', bookState.free);
@@ -1134,12 +1224,25 @@ function updateBookTotal(){
     lbl.textContent = bookState.freeType==='permuta'?'Permuta — sem entrada':'Cortesia — sem entrada';
     val.innerHTML = `<span style="color:var(--muted-2);text-decoration:line-through;font-size:16px">${money(total)}</span>`;
   }else{
-    lbl.textContent='Total'; val.textContent = money(total);
+    const d = descontoDoForm(), res=document.getElementById('discRes');
+    const motivoOk = !d.valor || document.getElementById('fDiscReason').value.trim().length>=3;
+    if(bookState.disc){
+      res.className = 'disc-res'+(d.erro||(d.valor&&!motivoOk)?' err':'');
+      res.textContent = d.erro ? d.erro
+        : d.valor ? `Desconto de ${money2(d.valor)} (${d.pct}%)${motivoOk?'':' — escreva o motivo'}`
+        : (total ? 'Digite o valor do desconto' : 'Escolha o serviço primeiro');
+    }
+    if(d.valor){
+      lbl.textContent = 'Total com desconto';
+      val.innerHTML = `<span class="strike">${money(total)}</span>${money2(total-d.valor)}`;
+    }else{ lbl.textContent='Total'; val.textContent = money(total); }
+    if(d.erro || !motivoOk){ document.getElementById('saveBtn').disabled = true; return; }
   }
   document.getElementById('saveBtn').disabled = !(bookState.services.length && bookState.time);
 }
 function saveBooking(){
   if(!bookState.services.length || !bookState.time) return;
+  const desc = descontoDoForm(); if(desc.erro) return;
   const appt = {
     id:'a'+Date.now()+Math.random().toString(36).slice(2,6),
     osNum:getNextOs(),
@@ -1151,12 +1254,86 @@ function saveBooking(){
     free: !!bookState.free,
     freeType: bookState.free ? (bookState.freeType||'cortesia') : null,
     freeReason: bookState.free ? document.getElementById('fFreeReason').value.trim() : '',
+    discount: desc.valor||0,
+    discountReason: desc.valor ? document.getElementById('fDiscReason').value.trim() : '',
     status:'scheduled', createdAt:Date.now(),
   };
   DB.appts.push(appt); markOwn(appt.id);
-  sbErr(sb.from('appointments').insert(rowFromAppt(appt)));
+  inserirAppt(appt);
   selDate = new Date(appt.date+'T12:00:00');
   closeSheet(); renderSlots(); renderDateStrip(); showBookingSuccess(appt);
+}
+
+// grava o agendamento; se a coluna de desconto ainda não existir, salva sem ela (nunca perde o agendamento)
+async function inserirAppt(appt){
+  const {error} = await sb.from('appointments').insert(rowFromAppt(appt));
+  if(!error) return;
+  if(semColunaDesc(error)){
+    const r=rowFromAppt(appt); delete r.discount; delete r.discount_reason;
+    r.obs = [appt.obs, `DESCONTO ${money2(appt.discount)} — ${appt.discountReason}`].filter(Boolean).join(' · ');
+    const e2=(await sb.from('appointments').insert(r)).error;
+    toast(e2?'Erro ao sincronizar':'Agendado — mas o desconto foi só p/ observação (falta rodar o SQL)');
+    return;
+  }
+  console.error(error); toast('Erro ao sincronizar');
+}
+
+/* ---------- DESCONTO EM AGENDAMENTO JÁ FEITO ---------- */
+let discEdit = { mode:'rs' };
+function abrirDescontoAppt(){
+  const a=curAppt; if(!a||a.free) return;
+  discEdit = { mode:'rs' };
+  const box=document.getElementById('discEditBox');
+  box.innerHTML = `
+    <div class="free-block disc on" style="margin-top:14px">
+      <div class="free-detail" style="border-top:0;padding-top:12px">
+        <div style="font-weight:800;font-size:14px;margin-bottom:2px;display:flex;align-items:center;gap:8px">${svg('tag',16)} Desconto nesta lavagem</div>
+        <div class="free-type" id="deModeRow">
+          <button type="button" data-m="rs" onclick="setDeMode('rs')">Em R$</button>
+          <button type="button" data-m="pct" onclick="setDeMode('pct')">Em %</button>
+        </div>
+        <div class="disc-val"><input class="inp mono" id="deVal" inputmode="decimal" placeholder="R$ 0" value="${a.discount?String(a.discount).replace('.',','):''}" oninput="atualizaDe()" /></div>
+        <div class="disc-chips" id="deChips"></div>
+        <div class="disc-res" id="deRes"></div>
+        <label class="fld"><span class="lb">Motivo do desconto (obrigatório)</span>
+          <input class="inp" id="deReason" placeholder="Ex: cliente fiel · indicação · demora no serviço" value="${escH(a.discountReason||'')}" oninput="atualizaDe()" /></label>
+        <button class="btn" id="deSave" onclick="salvarDescontoAppt()">Salvar desconto</button>
+        ${a.discount?`<button class="btn ghost" style="margin-top:8px" onclick="salvarDescontoAppt(true)">Remover desconto</button>`:''}
+      </div>
+    </div>`;
+  setDeMode('rs', true);
+  box.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function setDeMode(m, manter){
+  discEdit.mode=m; if(!manter) document.getElementById('deVal').value='';
+  [...document.getElementById('deModeRow').children].forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  document.getElementById('deVal').placeholder = m==='pct'?'0 %':'R$ 0';
+  document.getElementById('deChips').innerHTML = chipsDesc(m,'deVal');
+  atualizaDe();
+}
+function atualizaDe(){
+  const bruto=apptGross(curAppt), d=calcDesc(bruto, discEdit.mode, document.getElementById('deVal').value);
+  const motivoOk = document.getElementById('deReason').value.trim().length>=3;
+  const res=document.getElementById('deRes');
+  res.className='disc-res'+(d.erro||(d.valor&&!motivoOk)?' err':'');
+  res.textContent = d.erro ? d.erro : d.valor ? `${money(bruto)} − ${money2(d.valor)} (${d.pct}%) = ${money2(bruto-d.valor)}${motivoOk?'':' — escreva o motivo'}` : 'Digite o valor do desconto';
+  document.getElementById('deSave').disabled = !!d.erro || !d.valor || !motivoOk;
+  return d;
+}
+async function salvarDescontoAppt(remover){
+  const a=DB.appts.find(x=>x.id===curAppt.id); if(!a) return;
+  const d = remover ? {valor:0} : atualizaDe(); if(!remover && (d.erro||!d.valor)) return;
+  const antes={discount:a.discount, discountReason:a.discountReason};
+  a.discount = d.valor||0; a.discountReason = remover ? '' : document.getElementById('deReason').value.trim();
+  markOwn(a.id);
+  const {error} = await sb.from('appointments').update({discount:a.discount||0, discount_reason:a.discountReason||null}).eq('id',a.id);
+  if(error){
+    Object.assign(a,antes);
+    toast(semColunaDesc(error)?'Falta rodar o SQL de descontos no Supabase':'Erro ao sincronizar');
+    return;
+  }
+  renderSlots(); if(dashUnlocked) renderDash(); renderClientes();
+  openApptDetail(a.id); toast(remover?'Desconto removido':'Desconto registrado ✓');
 }
 
 /* ---------- ORDEM DE SERVIÇO / PDF ---------- */
@@ -1176,7 +1353,7 @@ function buildOSHtml(a){
       ${a.plate?`<div><b>Placa:</b> ${a.plate}</div>`:''}
       ${a.phone?`<div><b>Telefone:</b> ${a.phone}</div>`:''}
     </div>
-    <table class="os-table"><thead><tr><th>Serviço</th><th class="r">Valor</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="os-table"><thead><tr><th>Serviço</th><th class="r">Valor</th></tr></thead><tbody>${rows}${apptDesc(a)?`<tr><td>Subtotal</td><td class="r">${money2(apptGross(a))}</td></tr><tr><td><b>Desconto</b></td><td class="r"><b>− ${money2(apptDesc(a))}</b></td></tr>`:''}</tbody></table>
     <div class="os-total"><span class="l">TOTAL</span><span class="v">${a.free?(a.freeType==='permuta'?'PERMUTA':'CORTESIA'):money2(apptTotal(a))}</span></div>
     ${a.free?`<div style="text-align:center;font-size:12px;color:#b00;font-weight:700;margin-top:8px">Lavagem sem cobrança${a.freeReason?' — '+a.freeReason.replace(/</g,'&lt;'):''}</div>`:''}
     ${obs}
@@ -1365,10 +1542,13 @@ function openApptDetail(id){
     </div>
     <div class="svc-grid" style="margin-top:16px">${svc}</div>${obs}
     ${a.free?`<div class="free-note"><div class="fn-l">${svg(a.freeType==='permuta'?'swap':'gift',14)} ${a.freeType==='permuta'?'PERMUTA — SEM ENTRADA':'CORTESIA — SEM ENTRADA'}</div><div class="fn-v">${a.freeReason?a.freeReason.replace(/</g,'&lt;'):'Lavagem contabilizada, sem valor cobrado.'}</div></div>`:''}
+    ${apptDesc(a)?`<div class="disc-note"><div class="fn-l"><span style="display:flex;align-items:center;gap:6px">${svg('tag',14)} DESCONTO DE ${money2(apptDesc(a))} (${Math.round(apptDesc(a)/apptGross(a)*100)}%)</span></div><div class="fn-v">${escH(a.discountReason)||'Sem motivo informado'}</div></div>`:''}
     ${blocoVistoria(a)}
     ${a.free
       ? `<div class="total-bar"><span class="l">Entrada no caixa</span><span class="v mono" style="color:var(--red-soft)">R$ 0</span></div>`
-      : `<div class="total-bar"><span class="l">Total</span><span class="v mono">${money(apptTotal(a))}</span></div>`}
+      : `<div class="total-bar"><span class="l">${apptDesc(a)?'Total com desconto':'Total'}</span><span class="v mono">${apptDesc(a)?`<span class="strike">${money(apptGross(a))}</span>`:''}${apptDesc(a)?money2(apptTotal(a)):money(apptTotal(a))}</span></div>
+         <button class="btn ghost" style="margin-bottom:10px;color:#f5c66b" onclick="abrirDescontoAppt()">${svg('tag',18)} ${apptDesc(a)?'Alterar desconto':'Dar desconto'}</button>
+         <div id="discEditBox"></div>`}
     <button class="btn ghost" style="margin-bottom:10px" onclick="printOS('${a.id}')">${svg('share',18)} Ver / compartilhar OS</button>
     ${a.status==='done'
       ? `<button class="btn ghost" onclick="setApptStatus('scheduled')">${svg('undo',18)} Reabrir agendamento</button>`
@@ -1445,6 +1625,20 @@ function renderDash(){
   document.getElementById('kFatSub').textContent =
     `${lavagens.length} lavagem${lavagens.length!==1?'s':''} concluída${lavagens.length!==1?'s':''}`
     + (gratis.length?` · ${gratis.length} sem entrada`:'');
+  // descontos: só os de lavagens concluídas entram na conta (o que de fato saiu do caixa)
+  const comDesc = done.filter(a=>apptDesc(a)>0).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const totDesc = comDesc.reduce((s,a)=>s+apptDesc(a),0);
+  const tabela  = fat + totDesc;
+  if(totDesc) document.getElementById('kFatSub').textContent += ` · ${money(totDesc)} em descontos`;
+  document.getElementById('kDesc').textContent = money2(totDesc);
+  document.getElementById('kDescSub').textContent = comDesc.length
+    ? `${comDesc.length} lavage${comDesc.length===1?'m':'ns'} com desconto · ${tabela?Math.round(totDesc/tabela*100):0}% do valor de tabela (${money(tabela)})`
+    : 'nenhum desconto no período';
+  document.getElementById('kDescList').innerHTML = comDesc.map(a=>`
+    <div class="disc-row" onclick="openApptDetail('${a.id}')" style="cursor:pointer">
+      <div style="min-width:0"><div style="font-weight:700">${escH(a.customer||'Sem nome')}</div>
+        <div class="dd">${a.date.split('-').reverse().slice(0,2).join('/')} · ${money(apptGross(a))} → ${money2(apptTotal(a))} · ${escH(a.discountReason)||'sem motivo'}</div></div>
+      <div class="dv mono">− ${money2(apptDesc(a))}</div></div>`).join('');
   document.getElementById('kCars').textContent = lavagens.length;
   document.getElementById('kCarsSub').textContent = `${appts.length} agendado${appts.length!==1?'s':''}`
     + (gratis.length?` · ${gratis.length} gratuita${gratis.length!==1?'s':''}/permuta`:'');
