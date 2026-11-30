@@ -2270,7 +2270,9 @@ function onApptInsert(row){
 function onApptUpdate(row, old){
   if(!row || ownChanges.has(row.id)) return;
   if(row.status==='done' && (!old || old.status!=='done'))
-    notify('Lavagem concluída', `${row.customer||'Cliente'} — recebido ${money(apptTotal(row))}`);
+    notify('Lavagem concluída', row.free
+      ? `${row.customer||'Cliente'} — ${row.free_type==='permuta'?'permuta':'cortesia'}, sem entrada`
+      : `${row.customer||'Cliente'} — recebido ${money2(apptTotal(row))}${apptDesc(row)?` (com ${money2(apptDesc(row))} de desconto)`:''}`);
 }
 function subscribeRealtime(){
   sb.channel('nw-sync')
