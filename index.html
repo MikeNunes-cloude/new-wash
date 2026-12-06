@@ -806,6 +806,7 @@
       </div>
     </div>
     <button class="btn" onclick="saveSettings()">Salvar configurações</button>
+    <div id="appVersao" style="text-align:center;font-size:12px;color:var(--muted-2);margin-top:10px"></div>
     <button class="btn ghost" onclick="subscribePush(false)" style="margin-top:12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Ativar notificações neste aparelho</button>
     <div class="mgr-actions"><button class="btn danger" onclick="wipeData()">Apagar todos os dados</button></div>
     <div class="swatch-note">Protótipo local — dados e documentos ficam neste aparelho. Próxima fase: nuvem (Supabase) pra sincronizar todos os celulares e guardar os arquivos.</div>
@@ -2337,6 +2338,28 @@ function subscribeRealtime(){
 }
 
 /* ---------- INIT ---------- */
+/* ---------- ATUALIZAÇÃO AUTOMÁTICA ----------
+   O celular guarda cópia da página; se o servidor tiver uma mais nova, recarrega sozinho. */
+const versaoAtual = new Date(document.lastModified);
+async function checarAtualizacao(){
+  try{
+    const r = await fetch(location.pathname+'?_='+Date.now(), {method:'HEAD', cache:'no-store'});
+    const nova = new Date(r.headers.get('last-modified')||0);
+    if(!r.ok || !(nova - versaoAtual > 5000)) return;
+    // não interrompe quem está preenchendo algo; tenta de novo depois
+    if(document.querySelector('.sheet.open') || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+    const marca = String(nova.getTime());
+    if(sessionStorage.getItem('nw_upd')===marca) return;      // evita recarregar em círculo
+    sessionStorage.setItem('nw_upd', marca);
+    location.replace(location.pathname+'?v='+marca);
+  }catch(_){ /* sem internet: segue com a versão atual */ }
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checarAtualizacao(); });
+setInterval(checarAtualizacao, 10*60*1000);
+checarAtualizacao();
+document.getElementById('appVersao').textContent =
+  `Versão de ${versaoAtual.toLocaleDateString('pt-BR')} às ${pad(versaoAtual.getHours())}:${pad(versaoAtual.getMinutes())}`;
+
 initSplash(); setupPin(); renderCatChips(); renderDateStrip(); renderSlots();
 loadAll(); carregarClientes(); subscribeRealtime(); initServiceWorker();
 </script>
