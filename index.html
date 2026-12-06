@@ -858,10 +858,11 @@
   <div class="sheet-head"><h2>Agendamento confirmado ✓</h2><button class="close" onclick="closeSheet()">✕</button></div>
   <div class="sheet-body">
     <div class="os-preview" id="osPreview"></div>
-    <button class="btn" id="shareBtn" style="margin-top:16px" onclick="shareOS()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M12 15.5V3.5"/><path d="M8 7.5l4-4 4 4"/></svg> Compartilhar no WhatsApp</button>
+    <button class="btn wa" id="zapBtn" style="margin-top:16px" onclick="enviarOSZap(curOSId)"></button>
+    <button class="btn ghost" id="shareBtn" style="margin-top:10px" onclick="shareOS()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M12 15.5V3.5"/><path d="M8 7.5l4-4 4 4"/></svg> Compartilhar imagem (escolher contato)</button>
     <button class="btn ghost" style="margin-top:10px" onclick="downloadPDF()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M12 3.5v12"/><path d="M8 11.5l4 4 4-4"/></svg> Baixar PDF</button>
     <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Concluir</button>
-    <div class="swatch-note">"Compartilhar" abre o WhatsApp com a Ordem de Serviço pronta pra enviar ao cliente.</div>
+    <div class="swatch-note" id="zapNota"></div>
   </div>
 </div>
 
@@ -1387,6 +1388,38 @@ async function salvarDescontoAppt(remover){
 }
 
 /* ---------- ORDEM DE SERVIÇO / PDF ---------- */
+/* ---------- OS DIRETO NA CONVERSA DO CLIENTE ----------
+   wa.me abre a conversa do número, mas só aceita texto (não anexa arquivo). */
+function foneZap(p){
+  const txt=String(p||'').trim(); let d=txt.replace(/\D/g,'');
+  if(txt.startsWith('+') && !d.startsWith('55')) return d.length>=8 ? d : '';   // número de fora do Brasil
+  d=d.replace(/^0+/,'');
+  if(d.length>=12 && d.startsWith('55')) d=d.slice(2);
+  if(d.length===8 || d.length===9) d='35'+d;                                    // sem DDD → Poços de Caldas
+  return (d.length===10 || d.length===11) ? '55'+d : '';
+}
+function msgOS(a){
+  const nome=(a.customer||'').trim().split(/\s+/)[0];
+  const servs=a.services.map(id=>{ const s=svcById(id); return s?`• ${s.name}: ${money2(s.price)}`:''; }).filter(Boolean);
+  const linhas=[
+    `Olá${nome?', '+nome:''}! Segue a ordem de serviço da New Wash Express.`, '',
+    `*OS nº ${a.osNum||'—'}*`,
+    `Data: ${a.date.split('-').reverse().join('/')} às ${a.time}`,
+  ];
+  if(a.plate) linhas.push(`Placa: ${a.plate}`);
+  linhas.push('Serviço:', ...servs);
+  if(apptDesc(a)) linhas.push(`Desconto: − ${money2(apptDesc(a))}`);
+  linhas.push(a.free ? `*Total: ${a.freeType==='permuta'?'Permuta':'Cortesia'} (sem cobrança)*` : `*Total: ${money2(apptTotal(a))}*`);
+  linhas.push('', 'Agradecemos a preferência!');
+  return linhas.join('\n');
+}
+function enviarOSZap(id){
+  const a=DB.appts.find(x=>x.id===id); if(!a) return;
+  const f=foneZap(a.phone);
+  if(!f){ toast('Este agendamento está sem telefone válido'); return; }
+  window.open(`https://wa.me/${f}?text=${encodeURIComponent(msgOS(a))}`,'_blank');
+}
+
 function getNextOs(){ return Math.max(1000, ...DB.appts.map(a=>a.osNum||0)) + 1; }
 function buildOSHtml(a){
   const dateBR=a.date.split('-').reverse().join('/');
@@ -1416,6 +1449,12 @@ function showBookingSuccess(a){
   curOSId=a.id; curOSNum=a.osNum||''; const html=buildOSHtml(a);
   document.getElementById('osPreview').innerHTML=html;
   document.getElementById('osDoc').innerHTML=html;
+  const temFone = !!foneZap(a.phone), zb=document.getElementById('zapBtn');
+  zb.style.display = temFone ? '' : 'none';
+  zb.innerHTML = `${svg('chat',18)} Enviar no WhatsApp do cliente`;
+  document.getElementById('zapNota').textContent = temFone
+    ? `O botão verde abre a conversa de ${a.phone} com os dados da OS já escritos. É só tocar em enviar.`
+    : 'Sem telefone válido neste agendamento — use compartilhar e escolha o contato.';
   openSheet('okSheet');
 }
 function printOS(id){
@@ -1599,6 +1638,7 @@ function openApptDetail(id){
       : `<div class="total-bar"><span class="l">${apptDesc(a)?'Total com desconto':'Total'}</span><span class="v mono">${apptDesc(a)?`<span class="strike">${money(apptGross(a))}</span>`:''}${apptDesc(a)?money2(apptTotal(a)):money(apptTotal(a))}</span></div>
          <button class="btn ghost" style="margin-bottom:10px;color:#f5c66b" onclick="abrirDescontoAppt()">${svg('tag',18)} ${apptDesc(a)?'Alterar desconto':'Dar desconto'}</button>
          <div id="discEditBox"></div>`}
+    ${foneZap(a.phone)?`<button class="btn wa" style="margin-bottom:10px" onclick="enviarOSZap('${a.id}')">${svg('chat',18)} Enviar OS no WhatsApp</button>`:''}
     <button class="btn ghost" style="margin-bottom:10px" onclick="printOS('${a.id}')">${svg('share',18)} Ver / compartilhar OS</button>
     ${a.status==='done'
       ? `<button class="btn ghost" onclick="setApptStatus('scheduled')">${svg('undo',18)} Reabrir agendamento</button>`
