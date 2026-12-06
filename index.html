@@ -56,6 +56,16 @@
   .daycard.active .dow{color:#fff}
   .daycard.today .dnum{color:var(--red-soft)}
   .daycard.active.today .dnum{color:#fff}
+  .daycard.past{opacity:.62}
+  .daycard.past.active{opacity:1}
+  .daycard .dot{width:5px;height:5px;border-radius:50%;margin:4px auto -3px;background:transparent}
+  .daycard.has .dot{background:var(--red-soft)}
+  .daycard.active .dot{background:transparent}
+  .daycard.active.has .dot{background:#fff}
+  .datenav{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:32px;margin:0 2px 8px}
+  .dn-month{position:relative;display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:800;text-transform:capitalize;color:#fff;cursor:pointer}
+  .dn-month input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .dn-today{font-size:12px;font-weight:700;color:var(--red-soft);background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:7px 13px}
 
   .slot{display:flex;align-items:stretch;gap:12px;margin-bottom:10px}
   .slot .time{width:52px;flex:none;font-weight:800;font-size:15px;color:#fff;padding-top:14px;text-align:right}
@@ -564,6 +574,13 @@
 <main>
   <!-- ===================== AGENDA ===================== -->
   <section class="view active" id="view-agenda">
+    <div class="datenav">
+      <label class="dn-month"><span id="dnMonth"></span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        <input type="date" id="dnPick" aria-label="Escolher data" />
+      </label>
+      <button type="button" class="dn-today" id="dnToday" onclick="irParaData(new Date())">Voltar para hoje</button>
+    </div>
     <div class="datestrip" id="datestrip"></div>
     <div class="daybox" id="dayBox"></div>
     <div class="section-title" id="agendaTitle">Agenda do dia</div>
@@ -1042,18 +1059,44 @@ function tickHeader(){
 setInterval(tickHeader, 30000); tickHeader();
 
 /* ---------- DATE STRIP ---------- */
+const DIAS_ATRAS = 30, DIAS_FRENTE = 14;    // datas mais antigas: tocar no nome do mês
+const MESES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+let stripSel = null;
+const meiaNoite = d => { const x=new Date(d); x.setHours(0,0,0,0); return x; };
 function renderDateStrip(){
-  const el = document.getElementById('datestrip'); el.innerHTML='';
-  const today = new Date(); today.setHours(0,0,0,0);
-  for(let i=0;i<14;i++){
-    const d = new Date(today); d.setDate(today.getDate()+i);
+  const el = document.getElementById('datestrip'), scroll = el.scrollLeft;
+  el.innerHTML='';
+  const today = meiaNoite(new Date()), sel = ymd(selDate), hoje = ymd(today);
+  const ini = new Date(today); ini.setDate(today.getDate()-DIAS_ATRAS);
+  const fim = new Date(today); fim.setDate(today.getDate()+DIAS_FRENTE-1);
+  // data escolhida no calendário fora da faixa → a faixa se estende até ela
+  const alvo = meiaNoite(selDate);
+  if(alvo<ini) ini.setTime(alvo.getTime());
+  if(alvo>fim) fim.setTime(alvo.getTime());
+  const comAgenda = new Set(store.appts.map(a=>a.date));
+  for(let d=new Date(ini); d<=fim; d.setDate(d.getDate()+1)){
+    const dia = new Date(d), ds = ymd(dia);
     const c = document.createElement('button');
-    c.className = 'daycard'+(ymd(d)===ymd(selDate)?' active':'')+(i===0?' today':'');
-    c.innerHTML = `<div class="dow">${DOW[d.getDay()]}</div><div class="dnum">${d.getDate()}</div>`;
-    c.onclick = ()=>{ selDate = d; renderDateStrip(); renderSlots(); };
+    c.className = 'daycard'+(ds===sel?' active':'')+(ds===hoje?' today':'')+(ds<hoje?' past':'')+(comAgenda.has(ds)?' has':'');
+    c.innerHTML = `<div class="dow">${dia.getDate()===1?MON[dia.getMonth()]:DOW[dia.getDay()]}</div><div class="dnum">${dia.getDate()}</div><div class="dot"></div>`;
+    c.onclick = ()=>irParaData(dia);
     el.appendChild(c);
   }
+  document.getElementById('dnMonth').textContent = `${MESES[selDate.getMonth()]} ${selDate.getFullYear()}`;
+  document.getElementById('dnPick').value = sel;
+  document.getElementById('dnToday').style.visibility = sel===hoje ? 'hidden' : 'visible';
+  // só reposiciona quando a data muda; atualização da nuvem não "puxa" a faixa
+  if(stripSel===sel) el.scrollLeft = scroll; else centralizarDia();
 }
+function centralizarDia(){
+  const el = document.getElementById('datestrip'), c = el.querySelector('.daycard.active');
+  if(!c || !el.clientWidth) return;           // aba escondida: centraliza ao voltar
+  el.scrollLeft += c.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth-c.offsetWidth)/2;
+  stripSel = ymd(selDate);
+}
+function irParaData(d){ selDate = new Date(d); renderDateStrip(); renderSlots(); }
+document.getElementById('dnPick').addEventListener('change', e=>{ if(e.target.value) irParaData(new Date(e.target.value+'T12:00:00')); });
+document.getElementById('dnPick').addEventListener('click', e=>{ try{ e.target.showPicker(); }catch(_){} });
 
 /* ---------- SLOTS ---------- */
 function horarioDoDia(ds){
@@ -1080,16 +1123,17 @@ const apptSvcNames = a => a.services.map(id=>svcById(id)?.name.replace('Lavagem 
 
 function renderSlots(){
   const dateStr = ymd(selDate), list = apptsFor(dateStr), isToday = ymd(new Date())===dateStr;
-  document.getElementById('agendaTitle').textContent = isToday ? 'Agenda de hoje' : `Agenda — ${selDate.getDate()} ${MON[selDate.getMonth()]}`;
+  const passado = dateStr < ymd(new Date());
+  document.getElementById('agendaTitle').textContent = isToday ? 'Agenda de hoje'
+    : `${passado?'Histórico':'Agenda'} — ${DOW[selDate.getDay()]}, ${selDate.getDate()} ${MON[selDate.getMonth()]}`;
   renderDayBox();
   const wrap = document.getElementById('slots'); wrap.innerHTML='';
   const byTime={}; list.forEach(a=>{ (byTime[a.time]=byTime[a.time]||[]).push(a); });
   // slots do dia + qualquer horário que já tenha agendamento (nunca esconde nada)
-  const base = timeSlots(dateStr);
+  const base = passado ? [] : timeSlots(dateStr);   // dia passado: mostra só o que teve
   const todos = [...new Set([...base, ...Object.keys(byTime)])].sort();
   if(!todos.length){
-    wrap.innerHTML = '<div style="text-align:center;color:var(--muted-2);padding:46px 20px;font-size:14px">Fechado neste dia.</div>';
-    return;
+    wrap.innerHTML = `<div style="text-align:center;color:var(--muted-2);padding:46px 20px;font-size:14px">${passado?'Nenhuma lavagem neste dia.':'Fechado neste dia.'}</div>`;
   }
   todos.forEach(t=>{
     const items = byTime[t]||[];
@@ -1114,6 +1158,11 @@ function renderSlots(){
     }
     wrap.appendChild(slot);
   });
+  if(passado){
+    const b=document.createElement('button'); b.className='btn ghost';
+    b.textContent='+ Lançar lavagem neste dia'; b.onclick=()=>openBooking();
+    wrap.appendChild(b);
+  }
 }
 
 /* ---------- BOOKING ---------- */
@@ -1836,6 +1885,7 @@ function renderDayBox(){
   const concluidos=carros.filter(a=>a.status==='done');
   const naFila=carros.length-concluidos.length;
   const ehHoje=ymd(new Date())===ds;
+  const passado=ds<ymd(new Date());
 
   // modelos: todos os carros do dia; cera: todos os serviços lançados no dia
   const cont={}; SERVICES.forEach(s=>cont[s.id]=0);
@@ -1857,6 +1907,7 @@ function renderDayBox(){
 
   let faixa;
   if(bateu)   faixa=`<span class="gold">Meta batida! ${n} carros no dia</span>`;
+  else if(passado) faixa=`Fechou com <b>${n}</b> de ${META_DIARIA} carros`;
   else if(n)  faixa=`Faltam <b>${META_DIARIA-n}</b> pra bater a meta`;
   else        faixa=`Meta do dia: <b>${META_DIARIA}</b> carros`;
   if(com.carros) faixa += ` · <b>${com.carros}</b> já com comissão`;
@@ -1868,7 +1919,7 @@ function renderDayBox(){
         <div class="lbl">${ehHoje?'Carros hoje':'Carros no dia'}</div>
         <div class="big">${n}<small>de ${META_DIARIA}</small></div>
       </div>
-      <div class="pend"><b>${concluidos.length}</b>concluídos<br><span style="color:var(--muted-2)">${naFila} na fila</span></div>
+      <div class="pend"><b>${concluidos.length}</b>concluídos<br><span style="color:var(--muted-2)">${naFila} ${passado?'sem concluir':'na fila'}</span></div>
     </div>
     <div class="meta-bar"><span style="width:${pct}%" class="${bateu?'full':''}"></span></div>
     <div class="meta-txt ${bateu?'ok':''}">${faixa}</div>
@@ -2199,6 +2250,7 @@ document.querySelectorAll('nav .tab[data-tab]').forEach(t=>{
     const tab=t.dataset.tab; document.getElementById('view-'+tab).classList.add('active');
     if(tab==='dash'){ if(dashUnlocked) showDash(); else lockDash(); setTimeout(()=>document.querySelector('#pinBox input')?.focus(),200); }
     if(tab==='clientes') renderClientes();
+    if(tab==='agenda') centralizarDia();
     window.scrollTo(0,0);
   };
 });
