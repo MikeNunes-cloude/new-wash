@@ -426,7 +426,7 @@
         <p class="foot-txt" style="margin-top:16px">Lavagem premium com hora marcada. Seu carro pronto no tempo da sua rotina.</p>
         <p class="foot-txt" style="margin-top:14px;font-size:13.5px">
           <b style="color:#fff">Segunda a sexta</b> · 07h às 19h<br>
-          <b style="color:#fff">Sábado</b> · 07h às 17h<br>
+          <b style="color:#fff">Sábado</b> · 08h às 11h e 13h às 15h<br>
           <span style="color:var(--muted-2)">Domingo · fechado</span>
         </p>
         <p class="foot-txt" style="margin-top:14px;font-size:13.5px">
@@ -463,7 +463,7 @@ const HORARIOS = {
   3: ['07:00','19:00'],     // quarta
   4: ['07:00','19:00'],     // quinta
   5: ['07:00','19:00'],     // sexta
-  6: ['07:00','17:00'],     // sábado
+  6: ['08:00','15:00'],     // sábado (pausa 11h→13h)
 };
 const CAPACIDADE_POR_HORARIO = 1;             // quantos carros cabem no mesmo horário
 const DIAS_VISIVEIS = 14;                     // quantos dias o cliente pode agendar à frente
@@ -561,8 +561,8 @@ function slots(ds){
   const h=horarioDoDia(ds); if(!h) return [];
   const [oh,om]=h[0].split(':').map(Number), [ch,cm]=h[1].split(':').map(Number);
   const out=[]; let t=oh*60+om; const fim=ch*60+cm;
-  const sab = new Date(ds+'T12:00:00').getDay()===6;   // sábado: almoço 12h→13h
-  const ALMOCO_INI=12*60, ALMOCO_FIM=(sab?13:14)*60;   // dias úteis: 12h→14h
+  const sab = new Date(ds+'T12:00:00').getDay()===6;   // sábado: pausa 11h→13h
+  const ALMOCO_INI=(sab?11:12)*60, ALMOCO_FIM=(sab?13:14)*60;   // dias úteis: 12h→14h
   while(t<fim){ if(t<ALMOCO_INI||t>=ALMOCO_FIM) out.push(`${pad(Math.floor(t/60))}:${pad(t%60)}`); t+=60; }
   return out;
 }
@@ -604,7 +604,7 @@ function renderTimes(){
   });
   const h=horarioDoDia(state.date);
   hint.textContent = livres
-    ? `${livres} horário${livres>1?'s':''} livre${livres>1?'s':''} · atendemos das ${h[0]} às ${h[1]}`
+    ? `${livres} horário${livres>1?'s':''} livre${livres>1?'s':''} · atendemos ${new Date(state.date+'T12:00:00').getDay()===6 ? 'das 08:00 às 11:00 e das 13:00 às 15:00' : `das ${h[0]} às ${h[1]}`}`
     : 'Sem horários livres nesse dia — tente outro.';
 }
 
