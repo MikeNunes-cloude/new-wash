@@ -399,9 +399,13 @@
         <h3>Agendamento confirmado!</h3>
         <p class="oksub" id="okSub"></p>
         <div class="os-preview" id="osPreview"></div>
-        <button class="btn block" onclick="shareOS()">
+        <button class="btn block" onclick="avisarWhats()">
+          <svg class="svgic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.1-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>
+          Confirmar no nosso WhatsApp
+        </button>
+        <button class="btn ghost block" style="margin-top:11px" onclick="shareOS()">
           <svg class="svgic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M12 15.5V3.5"/><path d="M8 7.5l4-4 4 4"/></svg>
-          Enviar OS no WhatsApp
+          Compartilhar imagem da OS
         </button>
         <button class="btn ghost block" style="margin-top:11px" onclick="downloadPDF()">
           <svg class="svgic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M12 3.5v12"/><path d="M8 11.5l4 4 4-4"/></svg>
@@ -421,9 +425,12 @@
         <img src="assets/logo-wordmark.png" alt="New Wash Express" />
         <p class="foot-txt" style="margin-top:16px">Lavagem premium com hora marcada. Seu carro pronto no tempo da sua rotina.</p>
         <p class="foot-txt" style="margin-top:14px;font-size:13.5px">
-          <b style="color:#fff">Segunda a sexta</b> · 08h às 19h<br>
-          <b style="color:#fff">Sábado</b> · 07h às 15h<br>
+          <b style="color:#fff">Segunda a sexta</b> · 07h às 19h<br>
+          <b style="color:#fff">Sábado</b> · 07h às 17h<br>
           <span style="color:var(--muted-2)">Domingo · fechado</span>
+        </p>
+        <p class="foot-txt" style="margin-top:14px;font-size:13.5px">
+          <b style="color:#fff">WhatsApp</b> · <a href="https://wa.me/5535999186690" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">(35) 99918-6690</a>
         </p>
       </div>
       <button class="btn" onclick="goBook()">Agendar agora</button>
@@ -460,7 +467,7 @@ const HORARIOS = {
 };
 const CAPACIDADE_POR_HORARIO = 1;             // quantos carros cabem no mesmo horário
 const DIAS_VISIVEIS = 14;                     // quantos dias o cliente pode agendar à frente
-const WHATSAPP = '';                          // ex: '5511999998888' (deixe vazio se ainda não tiver)
+const WHATSAPP = '5535999186690';             // número oficial: (35) 99918-6690
 /* Bloqueio temporário da agenda: datas ANTES desta ficam indisponíveis. A agenda reabre neste dia.
    Para liberar tudo de novo, deixe '' (string vazia). */
 const BLOQUEIO_ATE = '2026-11-30';
@@ -680,7 +687,7 @@ function buildOSHtml(a){
     <table class="os-table"><thead><tr><th>Serviço</th><th class="r">Valor</th></tr></thead><tbody>${rows}</tbody></table>
     <div class="os-total"><span class="l">TOTAL</span><span class="v">${money2(total0(a))}</span></div>
     ${obs}
-    <div class="os-foot">NEW WASH EXPRESS · Lavagem premium em até 50 minutos</div>
+    <div class="os-foot">NEW WASH EXPRESS · Lavagem premium em até 50 minutos<br>WhatsApp (35) 99918-6690</div>
   </div>`;
 }
 function total0(a){ return a.services.reduce((s,id)=>s+(svcById(id)?.price||0),0); }
@@ -705,6 +712,12 @@ function novoAgendamento(){
 }
 
 /* ---------- PDF / COMPARTILHAR ---------- */
+function avisarWhats(){
+  if(!ultimaOS) return;
+  const a=ultimaOS;
+  const texto=`Olá! Agendei minha lavagem na New Wash Express.\nNome: ${a.customer||''}\nOS ${a.osNum} — ${a.date.split('-').reverse().join('/')} às ${a.time}\nTotal: ${money2(total0(a))}`;
+  window.open(`https://wa.me/${WHATSAPP}?text=${encodeURIComponent(texto)}`,'_blank');
+}
 async function renderOSCanvas(){
   const el=document.getElementById('osDoc');
   await Promise.all([...el.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
