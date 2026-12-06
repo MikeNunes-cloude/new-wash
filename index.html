@@ -784,7 +784,7 @@
       <span class="lb">Horário de funcionamento</span>
       <div style="background:var(--black);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.9">
         <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Segunda a sexta</span><b>07:00 – 12:00 · 14:00 – 19:00</b></div>
-        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Sábado</span><b>08:00 – 11:00 · 13:00 – 15:00</b></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Sábado</span><b>08:00 – 12:00 · 13:00 – 16:00</b></div>
         <div style="display:flex;justify-content:space-between"><span style="color:var(--muted)">Domingo</span><b style="color:var(--muted-2)">Fechado</b></div>
       </div>
     </div>
@@ -885,7 +885,7 @@ const HORARIOS = {
   3: ['07:00','19:00'],     // quarta
   4: ['07:00','19:00'],     // quinta
   5: ['07:00','19:00'],     // sexta
-  6: ['08:00','15:00'],     // sábado (pausa 11h→13h)
+  6: ['08:00','16:00'],     // sábado (pausa 12h→13h)
 };
 
 /* ---------- ÍCONES VETORIAIS (SVG, traço fino) ---------- */
@@ -1064,8 +1064,8 @@ function timeSlots(ds){
   const h = horarioDoDia(ds || ymd(selDate)); if(!h) return [];
   const [oh,om]=h[0].split(':').map(Number), [ch,cm]=h[1].split(':').map(Number);
   const out=[]; let t=oh*60+om; const end=ch*60+cm;
-  const sab = new Date((ds||ymd(selDate))+'T12:00:00').getDay()===6;   // sábado: pausa 11h→13h
-  const ALMOCO_INI=(sab?11:12)*60, ALMOCO_FIM=(sab?13:14)*60;                   // dias úteis: 12h→14h
+  const sab = new Date((ds||ymd(selDate))+'T12:00:00').getDay()===6;   // sábado: pausa 12h→13h
+  const ALMOCO_INI=12*60, ALMOCO_FIM=(sab?13:14)*60;                   // dias úteis: 12h→14h
   while(t<end){ if(t<ALMOCO_INI||t>=ALMOCO_FIM) out.push(`${pad(Math.floor(t/60))}:${pad(t%60)}`); t+=60; } return out;
 }
 const apptsFor = ds => store.appts.filter(a=>a.date===ds).sort((a,b)=>a.time.localeCompare(b.time));
