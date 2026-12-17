@@ -360,6 +360,12 @@
   .pnav>button{width:42px;height:42px;flex:none;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:#fff;font-size:20px;line-height:1}
   .pnav .pick{position:relative;flex:1;height:42px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:800;font-size:14px;text-align:center;cursor:pointer}
   .pnav .pick input,.pnav .pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .per-datas{display:flex;gap:8px;margin:-8px 0 8px}
+  .per-datas label{flex:1;min-width:0}
+  .per-datas span{display:block;font-size:11px;font-weight:700;color:var(--muted);margin:0 0 5px 2px;text-transform:uppercase;letter-spacing:.06em}
+  .per-datas .inp{width:100%;min-width:0;min-height:44px;color-scheme:dark;font-weight:700}
+  .per-atalhos{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+  .per-atalhos button{flex:1;min-width:90px;padding:9px 6px;border-radius:10px;background:var(--surface);border:1px solid var(--line);color:#fff;font-size:12px;font-weight:700}
   .pnow{display:block;margin:-8px auto 14px;font-size:12px;font-weight:700;color:var(--red-soft);padding:4px 10px}
   .comp{font-size:12.5px;font-weight:800;margin-top:8px;color:rgba(255,255,255,.75)}
   .alerta{background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.4);color:#f5c66b;border-radius:14px;padding:12px 14px;font-size:12.5px;font-weight:600;line-height:1.45;margin-bottom:12px}
@@ -663,8 +669,20 @@
         <button data-p="week">Semana</button>
         <button data-p="month">Mês</button>
         <button data-p="year">Ano</button>
+        <button data-p="custom">Período</button>
       </div>
       <div id="perNav">
+        <div id="perDatas" style="display:none">
+          <div class="per-datas">
+            <label><span>De</span><input class="inp" type="date" id="pDe" /></label>
+            <label><span>Até</span><input class="inp" type="date" id="pAte" /></label>
+          </div>
+          <div class="per-atalhos">
+            <button type="button" onclick="atalhoPeriodo(7)">Últimos 7 dias</button>
+            <button type="button" onclick="atalhoPeriodo(15)">Últimos 15 dias</button>
+            <button type="button" onclick="atalhoPeriodo(0)">Desde a inauguração</button>
+          </div>
+        </div>
         <div class="pnav">
           <button type="button" onclick="moverPeriodo(-1)" aria-label="Período anterior">‹</button>
           <label class="pick"><span id="pLabel"></span><span style="color:var(--muted)">▾</span>
@@ -1779,6 +1797,9 @@ function lockDash(){
 
 /* ---------- DASHBOARD / RELATÓRIOS ---------- */
 let dashRef = null, chartModo = 'fat';          // dashRef null = hoje
+const INAUGURACAO = '2026-11-30';
+let perDe = null, perAte = null;                // período livre (aba "Período")
+const diasNoPeriodo = (a,b) => Math.round((deYmd(b)-deYmd(a))/864e5) + 1;
 const refData = () => dashRef ? new Date(dashRef) : new Date();
 const deYmd = s => new Date(s+'T12:00:00');
 const somaDias = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
@@ -1787,6 +1808,10 @@ const curta = ds => ds.split('-').reverse().slice(0,2).join('/');
 const plural = (n,um,varios) => `${n} ${n===1?um:varios}`;
 
 function periodRange(p, ref){
+  if(p==='custom'){
+    if(!perDe){ perAte=ymd(new Date()); perDe=ymd(somaDias(new Date(),-6)); }
+    return { ini:perDe, fim:perAte };
+  }
   let d=new Date(ref); d.setHours(12,0,0,0);
   let ini=d, fim=d;
   if(p==='week'){ ini=somaDias(d,-((d.getDay()+6)%7)); fim=somaDias(ini,6); }      // segunda a domingo
@@ -1806,6 +1831,7 @@ function rotuloPeriodo(p, r){
   if(p==='day') return `${DOW[a.getDay()]}, ${a.getDate()} ${MON[a.getMonth()]} ${a.getFullYear()}`;
   if(p==='week') return `${a.getDate()} ${MON[a.getMonth()]} a ${b.getDate()} ${MON[b.getMonth()]} ${b.getFullYear()}`;
   if(p==='month') return `${MESES[a.getMonth()][0].toUpperCase()+MESES[a.getMonth()].slice(1)} ${a.getFullYear()}`;
+  if(p==='custom') return `${a.getDate()} ${MON[a.getMonth()]}${a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():''} a ${b.getDate()} ${MON[b.getMonth()]} ${b.getFullYear()}`;
   return `Ano de ${a.getFullYear()}`;
 }
 const chaveCliente = a => { const d=String(a.phone||'').replace(/\D/g,''); return d.length>=8 ? 'f'+d.slice(-8) : (a.customer||'').trim().toLowerCase(); };
@@ -1839,14 +1865,15 @@ function resumo(ini, fim){
 }
 // compara com o período anterior; se o atual ainda está correndo, compara o mesmo trecho
 function comparativo(p, r, atual){
-  const ref=deYmd(r.ini), ant=periodRange(p, deslocar(p,ref,-1)), hoje=ymd(new Date());
+  const ref=deYmd(r.ini), hoje=ymd(new Date());
+  const ant = p==='custom' ? { ini:ymd(somaDias(ref,-diasNoPeriodo(r.ini,r.fim))), fim:ymd(somaDias(ref,-1)) } : periodRange(p, deslocar(p,ref,-1));
   let fim=ant.fim, parcial='';
   if(hoje>=r.ini && hoje<r.fim){
     const corte=ymd(somaDias(deYmd(ant.ini), Math.round((deYmd(hoje)-ref)/864e5)));
     if(corte<fim){ fim=corte; parcial=' (mesmo trecho)'; }
   }
   const b=resumo(ant.ini, fim);
-  const nome = p==='day'?'ao dia anterior' : p==='week'?'à semana anterior' : p==='month'?'a '+MESES[deYmd(ant.ini).getMonth()] : 'a '+deYmd(ant.ini).getFullYear();
+  const nome = p==='custom'?`ao período anterior (${curta(ant.ini)} a ${curta(ant.fim)})` : p==='day'?'ao dia anterior' : p==='week'?'à semana anterior' : p==='month'?'a '+MESES[deYmd(ant.ini).getMonth()] : 'a '+deYmd(ant.ini).getFullYear();
   if(!b.fat) return '';
   const pct=Math.round((atual.fat-b.fat)/b.fat*100);
   return `${pct>0?'▲':pct<0?'▼':'='} ${Math.abs(pct)}% em relação ${nome}${parcial}: ${money(b.fat)}`;
@@ -1854,7 +1881,10 @@ function comparativo(p, r, atual){
 const linha = (titulo, sub, valor, acao) => `<div class="lin"${acao?` onclick="${acao}"`:''}><div class="a"><b>${titulo}</b>${sub?`<small>${sub}</small>`:''}</div><div class="z mono">${valor}</div></div>`;
 
 function renderNav(r){
-  const hoje=new Date(), atual=periodRange(dashPeriod,hoje);
+  const hoje=new Date(), atual=periodRange(dashPeriod,hoje), livre=dashPeriod==='custom';
+  document.getElementById('perDatas').style.display = livre ? '' : 'none';
+  document.querySelector('.pnav').style.display = livre ? 'none' : '';
+  if(livre){ document.getElementById('pDe').value=r.ini; document.getElementById('pAte').value=r.fim; document.getElementById('pNow').style.display='none'; return; }
   document.getElementById('pLabel').textContent = rotuloPeriodo(dashPeriod, r);
   document.getElementById('pNow').style.display = r.ini===atual.ini ? 'none' : 'block';
   const dia=document.getElementById('pDia'), mes=document.getElementById('pMes'), ano=document.getElementById('pAno');
@@ -1880,6 +1910,16 @@ function periodoAtual(){ dashRef=null; renderDash(); }
   const el=document.getElementById(id);
   el.addEventListener('change',()=>{ if(el.value){ dashRef=deYmd(el.value); renderDash(); } });
 });
+['pDe','pAte'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{
+  const de=document.getElementById('pDe').value, ate=document.getElementById('pAte').value;
+  if(!de||!ate) return;
+  [perDe,perAte] = de<=ate ? [de,ate] : [ate,de];       // datas trocadas: inverte
+  renderDash();
+}));
+function atalhoPeriodo(n){
+  perAte=ymd(new Date()); perDe = n ? ymd(somaDias(new Date(),-(n-1))) : INAUGURACAO;
+  renderDash();
+}
 document.getElementById('pDia').addEventListener('click', e=>{ try{ e.target.showPicker(); }catch(_){} });
 
 function renderDash(){
@@ -1968,13 +2008,17 @@ function renderBars(x){
   }else if(dashPeriod==='year'){
     const ano=x.ini.slice(0,4);
     MON.forEach((m,i)=>{ const k=`${ano}-${pad(i+1)}`; pontos.push({rotulo:m, ir:['month',k+'-01'], ...soma(x.done.filter(a=>a.date.startsWith(k)))}); });
+  }else if(dashPeriod==='custom' && diasNoPeriodo(x.ini,x.fim)>62){
+    for(let d=deYmd(x.ini.slice(0,7)+'-01'); ymd(d).slice(0,7)<=x.fim.slice(0,7); d=deslocar('month',d,1)){
+      const k=ymd(d).slice(0,7); pontos.push({rotulo:MON[d.getMonth()], ir:['month',k+'-01'], ...soma(x.done.filter(a=>a.date.startsWith(k)))});
+    }
   }else{
     for(let d=deYmd(x.ini); ymd(d)<=x.fim; d=somaDias(d,1)){
       const ds=ymd(d); pontos.push({rotulo:dashPeriod==='week'?DOW[d.getDay()]:String(d.getDate()), ir:['day',ds], ...soma(x.done.filter(a=>a.date===ds))});
     }
   }
   document.getElementById('chartTitle').textContent = (chartModo==='fat'?'Faturamento':'Carros') +
-    (dashPeriod==='day'?' por horário':dashPeriod==='year'?' por mês':' por dia');
+    (dashPeriod==='day'?' por horário':dashPeriod==='year'||(dashPeriod==='custom'&&diasNoPeriodo(x.ini,x.fim)>62)?' por mês':' por dia');
   drawBars(pontos);
 }
 function drawBars(pontos){
@@ -2005,7 +2049,7 @@ async function salvarArquivo(blob, nome){
   const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=nome; a.click();
   setTimeout(()=>URL.revokeObjectURL(url), 5000); toast('Arquivo salvo ✓');
 }
-const nomeArquivo = (r, ext) => `NewWash-${dashPeriod==='year'?r.ini.slice(0,4):dashPeriod==='month'?r.ini.slice(0,7):dashPeriod==='week'?r.ini+'_a_'+r.fim:r.ini}.${ext}`;
+const nomeArquivo = (r, ext) => `NewWash-${dashPeriod==='year'?r.ini.slice(0,4):dashPeriod==='month'?r.ini.slice(0,7):dashPeriod==='week'||dashPeriod==='custom'?r.ini+'_a_'+r.fim:r.ini}.${ext}`;
 function baixarPlanilha(){
   const r=periodRange(dashPeriod, refData()), x=resumo(r.ini,r.fim);
   const num = n => Number(n).toFixed(2).replace('.',',');
