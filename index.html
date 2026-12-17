@@ -986,6 +986,7 @@ const SERVICES = [
   {id:'sedan',  name:'Lavagem simples — Sedan / SUV', desc:'Carro médio / SUV',    price:100, icon:'car',   main:true},
   {id:'camion', name:'Lavagem simples — Camionete',   desc:'Picape / caminhonete', price:150, icon:'truck', main:true},
   {id:'cera',   name:'Cera líquida',                  desc:'Adicional de proteção',price:55, icon:'drop',  main:false},
+  {id:'ar',     name:'Higienização de ar-condicionado', desc:'Limpeza do sistema de ar', price:50, icon:'ar', main:false},
 ];
 const COST_CATS = [
   {id:'insumo',  name:'Insumos',     icon:'flask'},
@@ -1013,6 +1014,7 @@ const HORARIOS = {
 const ICONS = {
   car:'<path d="M3 12l1.8-5A2.5 2.5 0 0 1 7.2 5.3h9.6a2.5 2.5 0 0 1 2.4 1.7L21 12"/><path d="M3 12h18v4.5a1 1 0 0 1-1 1h-1.4"/><path d="M6.4 17.5H4a1 1 0 0 1-1-1V12"/><circle cx="7" cy="17.4" r="1.7"/><circle cx="17" cy="17.4" r="1.7"/><path d="M8.7 17.4h6.6"/>',
   truck:'<path d="M3 6.5h11v9.5H3z"/><path d="M14 9.5h3.4l3 3.2V16H14z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17.5" cy="17.5" r="1.6"/><path d="M8.6 17.5h7.3"/>',
+  ar:'<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.5 4.5L12 6.5l2.5-2M9.5 19.5L12 17.5l2.5 2M4 11l2.7-1.3-.3-3M20 13l-2.7 1.3.3 3M4 13l2.7 1.3-.3 3M20 11l-2.7-1.3.3-3"/>',
   drop:'<path d="M12 3.6s5.5 6 5.5 9.9A5.5 5.5 0 0 1 6.5 13.5C6.5 9.6 12 3.6 12 3.6z"/>',
   flask:'<path d="M9 3.2h6"/><path d="M10 3.2v6L5.6 17.4A2 2 0 0 0 7.4 20.4h9.2a2 2 0 0 0 1.8-3L14 9.2v-6"/><path d="M8 14.2h8"/>',
   wallet:'<path d="M4 7a2 2 0 0 1 2-2h11v3.5"/><path d="M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2z"/><circle cx="16.5" cy="13" r="1.1"/>',
@@ -1223,7 +1225,7 @@ const PRECOS_ANTIGOS = [
   { ate:'2026-10-19', p:{hatch:65, sedan:75,  camion:95,  cera:35} },
   { ate:'2026-11-26', p:{hatch:80, sedan:100, camion:150, cera:35} },
 ];
-const precoEm = (id, data) => { const f = data && PRECOS_ANTIGOS.find(x=>data<=x.ate); return f ? (f.p[id]||0) : (svcById(id)?.price||0); };
+const precoEm = (id, data) => { const f = data && PRECOS_ANTIGOS.find(x=>data<=x.ate); return f && id in f.p ? f.p[id] : (svcById(id)?.price||0); };
 const apptGross = a => (a.services||[]).reduce((s,id)=>s+precoEm(id,a.date),0);             // valor de tabela
 const apptDesc  = a => a.free ? 0 : Math.min(Number(a.discount)||0, apptGross(a));        // desconto dado
 const apptTotal = a => apptGross(a) - apptDesc(a);                                         // o que entrou de fato
@@ -2340,7 +2342,7 @@ function renderDayBox(){
 
   const cards=SERVICES.map(s=>{
     const q=cont[s.id]||0;
-    const nome=s.main? s.name.replace('Lavagem simples — ','') : 'Cera';
+    const nome=s.main? s.name.replace('Lavagem simples — ','') : s.id==='ar' ? 'Ar-cond.' : 'Cera';
     return `<div class="bym${q?' on':''}"><div class="ic">${svg(s.icon,17)}</div>
       <div class="n">${q}</div><div class="t">${nome}</div></div>`;
   }).join('');
