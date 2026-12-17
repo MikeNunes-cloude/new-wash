@@ -385,6 +385,8 @@
   .pend-res{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;font-weight:800;color:var(--muted)}
   .pend-res.ok{color:var(--green)}
   .pend-res button{font-size:12px;font-weight:700;color:var(--red-soft);padding:6px 4px}
+  .svc-edit{margin-top:10px;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--black)}
+  .svc-edit-t{font-size:12px;color:var(--muted);font-weight:700;margin:0 2px 10px}
   .lin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px}
   .lin:last-child{border-bottom:0}
   .lin .a{min-width:0}.lin .a b{display:block;font-weight:700}
@@ -1441,6 +1443,52 @@ async function inserirAppt(appt){
   console.error(error); toast('Erro ao sincronizar');
 }
 
+/* ---------- SERVIÇO DECIDIDO NA HORA ---------- */
+let svcEdit = [];
+function abrirServicos(){
+  svcEdit = [...curAppt.services];
+  document.getElementById('addSvcBtn').style.display='none';
+  renderSvcEdit();
+  document.getElementById('svcEditBox').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function marcarServico(id){
+  const s=svcById(id), i=svcEdit.indexOf(id);
+  if(i>=0) svcEdit.splice(i,1);
+  else{
+    if(s.main) svcEdit = svcEdit.filter(x=>!svcById(x)?.main);      // só uma lavagem por carro
+    svcEdit.push(id);
+  }
+  renderSvcEdit();
+}
+function renderSvcEdit(){
+  const a=curAppt, novo={...a, services:svcEdit};
+  const antes=apptTotal(a), depois=apptTotal(novo), dif=depois-antes;
+  const mudou=[...svcEdit].sort().join()!==[...a.services].sort().join();
+  document.getElementById('svcEditBox').innerHTML = `
+    <div class="svc-edit">
+      <div class="svc-edit-t">Toque para incluir ou tirar</div>
+      <div class="svc-grid">${SERVICES.map(s=>`
+        <div class="svc${svcEdit.includes(s.id)?' on':''}" onclick="marcarServico('${s.id}')">
+          <div class="ico">${svg(s.icon,20)}</div>
+          <div class="t"><div class="n">${s.name}</div><div class="d">${s.desc}</div></div>
+          <div class="p-wrap"><div class="p mono">${money(precoEm(s.id,a.date))}</div></div>
+          <div class="chk">${svg('check',12)}</div>
+        </div>`).join('')}</div>
+      <div class="total-bar"><span class="l">${a.free?'Sem cobrança':mudou&&dif?`Novo total (${dif>0?'+':'−'} ${money(Math.abs(dif))})`:'Total'}</span><span class="v mono">${a.free?'R$ 0':money(depois)}</span></div>
+      <button class="btn" onclick="salvarServicos()" ${mudou&&svcEdit.length?'':'disabled'}>Salvar serviços</button>
+      <button class="btn ghost" style="margin-top:8px" onclick="openApptDetail('${a.id}')">Cancelar</button>
+    </div>`;
+}
+async function salvarServicos(){
+  const a=DB.appts.find(x=>x.id===curAppt.id); if(!a||!svcEdit.length) return;
+  const antes=a.services;
+  a.services=[...svcEdit]; markOwn(a.id);
+  const {error}=await sb.from('appointments').update({services:a.services}).eq('id',a.id);
+  if(error){ console.error(error); a.services=antes; toast('Não foi possível salvar'); return; }
+  renderSlots(); renderDateStrip(); if(dashUnlocked) renderDash(); renderClientes();
+  openApptDetail(a.id); toast('Serviços atualizados ✓');
+}
+
 /* ---------- DESCONTO EM AGENDAMENTO JÁ FEITO ---------- */
 let discEdit = { mode:'rs' };
 function abrirDescontoAppt(){
@@ -1753,7 +1801,9 @@ function openApptDetail(id){
       <div><div style="font-weight:800;font-size:18px">${a.customer||'Sem nome'}${a.free?` <span class="free-badge">${svg(a.freeType==='permuta'?'swap':'gift',12)} ${a.freeType==='permuta'?'PERMUTA':'CORTESIA'}</span>`:''}</div>
       <div style="color:var(--muted);font-size:13px;margin-top:2px">${a.date.split('-').reverse().join('/')} · ${a.time}${a.plate?' · '+a.plate:''}${a.phone?' · '+a.phone:''}</div></div>
     </div>
-    <div class="svc-grid" style="margin-top:16px">${svc}</div>${obs}
+    <div class="svc-grid" style="margin-top:16px">${svc}</div>
+    <button class="btn ghost" id="addSvcBtn" style="margin-top:10px" onclick="abrirServicos()">${svg('plus',18)} Adicionar ou trocar serviço</button>
+    <div id="svcEditBox"></div>${obs}
     ${a.free?`<div class="free-note"><div class="fn-l">${svg(a.freeType==='permuta'?'swap':'gift',14)} ${a.freeType==='permuta'?'PERMUTA — SEM ENTRADA':'CORTESIA — SEM ENTRADA'}</div><div class="fn-v">${a.freeReason?a.freeReason.replace(/</g,'&lt;'):'Lavagem contabilizada, sem valor cobrado.'}</div></div>`:''}
     ${apptDesc(a)?`<div class="disc-note"><div class="fn-l"><span style="display:flex;align-items:center;gap:6px">${svg('tag',14)} DESCONTO DE ${money2(apptDesc(a))} (${Math.round(apptDesc(a)/apptGross(a)*100)}%)</span></div><div class="fn-v">${escH(a.discountReason)||'Sem motivo informado'}</div></div>`:''}
     ${blocoVistoria(a)}
