@@ -356,6 +356,27 @@
     background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;backdrop-filter:blur(4px)}
   .doc-add{display:flex;gap:10px}
   .doc-add .btn{font-size:13px;padding:13px}
+  .pnav{display:flex;align-items:center;gap:8px;margin:-8px 0 16px}
+  .pnav>button{width:42px;height:42px;flex:none;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:#fff;font-size:20px;line-height:1}
+  .pnav .pick{position:relative;flex:1;height:42px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:800;font-size:14px;text-align:center;cursor:pointer}
+  .pnav .pick input,.pnav .pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .pnow{display:block;margin:-8px auto 14px;font-size:12px;font-weight:700;color:var(--red-soft);padding:4px 10px}
+  .comp{font-size:12.5px;font-weight:800;margin-top:8px;color:rgba(255,255,255,.75)}
+  .alerta{background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.4);color:#f5c66b;border-radius:14px;padding:12px 14px;font-size:12.5px;font-weight:600;line-height:1.45;margin-bottom:12px}
+  .bloco{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
+  .bloco h3{font-size:13px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+  .lin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .lin:last-child{border-bottom:0}
+  .lin .a{min-width:0}.lin .a b{display:block;font-weight:700}
+  .lin .a small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .lin .z{font-weight:800;white-space:nowrap;text-align:right}
+  .lin[onclick]{cursor:pointer}
+  .lin[onclick] .z::after{content:" ›";color:var(--muted-2)}
+  .chart-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+  .chart .chart-top h3{margin:0}
+  .chart-sw{display:flex;gap:4px;flex:none}
+  .chart-sw button{font-size:11px;font-weight:700;color:var(--muted);padding:6px 10px;border-radius:8px;background:var(--surface-2)}
+  .chart-sw button.on{background:var(--red);color:#fff}
   .empty-mini{text-align:center;padding:36px 20px;color:var(--muted-2);font-size:13px}
 
   .mgr-actions{display:flex;gap:10px;margin-top:16px}
@@ -638,16 +659,31 @@
 
       <!-- período (resumo + custos) -->
       <div class="period-tabs" id="periodTabs">
-        <button data-p="day" class="on">Hoje</button>
+        <button data-p="day" class="on">Dia</button>
         <button data-p="week">Semana</button>
         <button data-p="month">Mês</button>
+        <button data-p="year">Ano</button>
+      </div>
+      <div id="perNav">
+        <div class="pnav">
+          <button type="button" onclick="moverPeriodo(-1)" aria-label="Período anterior">‹</button>
+          <label class="pick"><span id="pLabel"></span><span style="color:var(--muted)">▾</span>
+            <input type="date" id="pDia" aria-label="Escolher data" />
+            <select id="pMes" aria-label="Escolher mês"></select>
+            <select id="pAno" aria-label="Escolher ano"></select>
+          </label>
+          <button type="button" onclick="moverPeriodo(1)" aria-label="Próximo período">›</button>
+        </div>
+        <button type="button" class="pnow" id="pNow" onclick="periodoAtual()">Voltar ao período atual</button>
       </div>
 
       <!-- PANEL: RESUMO -->
       <div class="dash-panel on" id="panel-resumo">
+        <div id="kAlerta"></div>
         <div class="kpi-grid">
           <div class="kpi wide"><div class="kl">Faturamento</div>
-            <div class="kv mono" id="kFat">R$ 0</div><div class="ks" id="kFatSub">0 lavagens concluídas</div></div>
+            <div class="kv mono" id="kFat">R$ 0</div><div class="ks" id="kFatSub">0 lavagens concluídas</div>
+            <div class="comp" id="kComp"></div></div>
           <div class="kpi"><div class="kl">Carros lavados</div>
             <div class="kv mono" id="kCars">0</div><div class="ks" id="kCarsSub">0 agendados</div></div>
           <div class="kpi"><div class="kl">Ticket médio</div>
@@ -668,7 +704,18 @@
             <div id="kDescList" style="margin-top:6px"></div>
           </div>
         </div>
-        <div class="chart"><h3 id="chartTitle">Carros por dia</h3><div class="bars" id="bars"></div></div>
+        <div class="chart">
+          <div class="chart-top"><h3 id="chartTitle"></h3>
+            <div class="chart-sw" id="chartSw"><button data-m="fat" class="on">R$</button><button data-m="carros">Carros</button></div></div>
+          <div class="bars" id="bars"></div>
+        </div>
+        <div class="bloco"><h3>Por serviço</h3><div id="rServ"></div></div>
+        <div class="bloco"><h3>Destaques do período</h3><div id="rDest"></div></div>
+        <div class="bloco"><h3 id="rDetTit">Dia a dia</h3><div id="rDet"></div></div>
+        <div class="mgr-actions">
+          <button class="btn" onclick="baixarRelatorioPDF()">Baixar relatório (PDF)</button>
+          <button class="btn ghost" onclick="baixarPlanilha()">Baixar planilha (Excel)</button>
+        </div>
       </div>
 
       <!-- PANEL: CUSTOS -->
@@ -1132,7 +1179,14 @@ function timeSlots(ds){
 }
 const apptsFor = ds => store.appts.filter(a=>a.date===ds).sort((a,b)=>a.time.localeCompare(b.time));
 const svcById = id => SERVICES.find(s=>s.id===id);
-const apptGross = a => (a.services||[]).reduce((s,id)=>s+(svcById(id)?.price||0),0);   // valor de tabela
+/* PREÇO DA ÉPOCA: lavagem antiga vale o preço do dia em que foi feita.
+   AO MUDAR PREÇOS em SERVICES, acrescente aqui a tabela anterior com o último dia em que valeu. */
+const PRECOS_ANTIGOS = [
+  { ate:'2026-10-19', p:{hatch:65, sedan:75,  camion:95,  cera:35} },
+  { ate:'2026-11-26', p:{hatch:80, sedan:100, camion:150, cera:35} },
+];
+const precoEm = (id, data) => { const f = data && PRECOS_ANTIGOS.find(x=>data<=x.ate); return f ? (f.p[id]||0) : (svcById(id)?.price||0); };
+const apptGross = a => (a.services||[]).reduce((s,id)=>s+precoEm(id,a.date),0);             // valor de tabela
 const apptDesc  = a => a.free ? 0 : Math.min(Number(a.discount)||0, apptGross(a));        // desconto dado
 const apptTotal = a => apptGross(a) - apptDesc(a);                                         // o que entrou de fato
 const apptVehIcon = a => { const m=a.services.map(svcById).find(s=>s&&s.main); return m?m.icon:'drop'; };
@@ -1238,7 +1292,7 @@ function syncDiscUI(){
 }
 function descontoDoForm(){
   if(!bookState.disc || bookState.free) return { valor:0, pct:0 };
-  const bruto = bookState.services.reduce((s,id)=>s+(svcById(id)?.price||0),0);
+  const bruto = apptGross({services:bookState.services, date:bookState.date});
   return calcDesc(bruto, bookState.discMode, document.getElementById('fDiscVal').value);
 }
 function setFreeType(t){ bookState.freeType = t; syncFreeUI(); }
@@ -1250,7 +1304,7 @@ function syncFreeUI(){
 }
 document.getElementById('fData').addEventListener('change',e=>{
   bookState.date = e.target.value || ymd(selDate);
-  bookState.time = null; renderTimeGrid();
+  bookState.time = null; renderTimeGrid(); renderSvcGrid(); updateBookTotal();
 });
 function renderSvcGrid(){
   const g = document.getElementById('svcGrid'); g.innerHTML='';
@@ -1259,7 +1313,7 @@ function renderSvcGrid(){
     const el = document.createElement('div'); el.className = 'svc'+(on?' on':'');
     el.innerHTML = `<div class="ico">${svg(s.icon,22)}</div>
       <div class="t"><div class="n">${s.name}</div><div class="d">${s.desc}</div></div>
-      <div class="p-wrap"><div class="p mono">${money(s.price)}</div></div>
+      <div class="p-wrap"><div class="p mono">${money(precoEm(s.id,bookState.date))}</div></div>
       <div class="chk"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>`;
     el.onclick = ()=>{
       if(s.main){ const others = SERVICES.filter(x=>x.main && x.id!==s.id).map(x=>x.id);
@@ -1286,7 +1340,7 @@ function renderTimeGrid(){
   });
 }
 function updateBookTotal(){
-  const total = bookState.services.reduce((s,id)=>s+(svcById(id)?.price||0),0);
+  const total = apptGross({services:bookState.services, date:bookState.date});
   const lbl=document.getElementById('bookTotalLbl'), val=document.getElementById('bookTotal');
   if(bookState.free){
     lbl.textContent = bookState.freeType==='permuta'?'Permuta — sem entrada':'Cortesia — sem entrada';
@@ -1440,7 +1494,7 @@ function buildOSHtml(a){
   const emitida=`${pad(c.getDate())}/${pad(c.getMonth()+1)}/${c.getFullYear()} ${pad(c.getHours())}:${pad(c.getMinutes())}`;
   const principal=a.services.map(svcById).find(s=>s&&s.main);
   const veiculo=principal?principal.name.replace('Lavagem simples — ',''):'Serviço avulso';
-  const rows=a.services.map(id=>{const s=svcById(id); if(!s) return ''; return `<tr><td>${s.name}<small>${s.desc||''}</small></td><td class="r">${money2(s.price)}</td></tr>`}).join('');
+  const rows=a.services.map(id=>{const s=svcById(id); if(!s) return ''; return `<tr><td>${s.name}<small>${s.desc||''}</small></td><td class="r">${money2(precoEm(id,a.date))}</td></tr>`}).join('');
   const tipoFree=a.freeType==='permuta'?'PERMUTA':'CORTESIA';
   return `<div class="os-doc">
   <div class="os-head"><img src="assets/logo-wordmark.png" alt="New Wash Express">
@@ -1650,7 +1704,7 @@ function blocoVistoria(a){
 
 function openApptDetail(id){
   const a = store.appts.find(x=>x.id===id); if(!a) return; curAppt=a;
-  const svc = a.services.map(id=>{const s=svcById(id);return `<div class="svc" style="pointer-events:none"><div class="ico">${svg(s.icon,18)}</div><div class="t"><div class="n">${s.name}</div></div><div class="p mono">${money(s.price)}</div></div>`}).join('');
+  const svc = a.services.map(id=>{const s=svcById(id);return `<div class="svc" style="pointer-events:none"><div class="ico">${svg(s.icon,18)}</div><div class="t"><div class="n">${s.name}</div></div><div class="p mono">${money(precoEm(id,a.date))}</div></div>`}).join('');
   const obs = a.obs ? `<div style="background:var(--black);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:14px"><div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:5px;letter-spacing:.05em">OBSERVAÇÕES</div><div style="font-size:14px;line-height:1.45">${a.obs.replace(/</g,'&lt;')}</div></div>` : '';
   document.getElementById('apptBody').innerHTML = `
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:6px">
@@ -1723,87 +1777,306 @@ function lockDash(){
   document.querySelectorAll('#pinBox input').forEach(x=>x.value='');
 }
 
-/* ---------- DASHBOARD ---------- */
-function periodRange(p){
-  const now=new Date(); now.setHours(0,0,0,0); let start=new Date(now);
-  if(p==='week') start.setDate(now.getDate()-6); else if(p==='month') start.setDate(1);
-  const end=new Date(now); end.setHours(23,59,59,999); return {start,end};
+/* ---------- DASHBOARD / RELATÓRIOS ---------- */
+let dashRef = null, chartModo = 'fat';          // dashRef null = hoje
+const refData = () => dashRef ? new Date(dashRef) : new Date();
+const deYmd = s => new Date(s+'T12:00:00');
+const somaDias = (d,n) => { const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const DOWL = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const curta = ds => ds.split('-').reverse().slice(0,2).join('/');
+const plural = (n,um,varios) => `${n} ${n===1?um:varios}`;
+
+function periodRange(p, ref){
+  let d=new Date(ref); d.setHours(12,0,0,0);
+  let ini=d, fim=d;
+  if(p==='week'){ ini=somaDias(d,-((d.getDay()+6)%7)); fim=somaDias(ini,6); }      // segunda a domingo
+  if(p==='month'){ ini=new Date(d.getFullYear(),d.getMonth(),1,12); fim=new Date(d.getFullYear(),d.getMonth()+1,0,12); }
+  if(p==='year'){ ini=new Date(d.getFullYear(),0,1,12); fim=new Date(d.getFullYear(),11,31,12); }
+  return { ini:ymd(ini), fim:ymd(fim) };
 }
-const inRange = (ds,r)=>{ const d=new Date(ds+'T12:00:00'); return d>=r.start && d<=r.end; };
+function deslocar(p, ref, n){
+  const d=new Date(ref); d.setHours(12,0,0,0);
+  if(p==='day') return somaDias(d,n);
+  if(p==='week') return somaDias(d,7*n);
+  if(p==='month') return new Date(d.getFullYear(), d.getMonth()+n, 1, 12);
+  return new Date(d.getFullYear()+n, 0, 1, 12);
+}
+function rotuloPeriodo(p, r){
+  const a=deYmd(r.ini), b=deYmd(r.fim);
+  if(p==='day') return `${DOW[a.getDay()]}, ${a.getDate()} ${MON[a.getMonth()]} ${a.getFullYear()}`;
+  if(p==='week') return `${a.getDate()} ${MON[a.getMonth()]} a ${b.getDate()} ${MON[b.getMonth()]} ${b.getFullYear()}`;
+  if(p==='month') return `${MESES[a.getMonth()][0].toUpperCase()+MESES[a.getMonth()].slice(1)} ${a.getFullYear()}`;
+  return `Ano de ${a.getFullYear()}`;
+}
+const chaveCliente = a => { const d=String(a.phone||'').replace(/\D/g,''); return d.length>=8 ? 'f'+d.slice(-8) : (a.customer||'').trim().toLowerCase(); };
+
+function resumo(ini, fim){
+  const dentro = ds => ds>=ini && ds<=fim;
+  const appts = store.appts.filter(a=>dentro(a.date));
+  const done = appts.filter(a=>a.status==='done');
+  const lavagens = done.filter(ehLavagem);             // cera avulsa não conta como carro
+  const gratis = done.filter(a=>a.free);
+  const fat = done.reduce((s,a)=>s+(a.free?0:apptTotal(a)),0);
+  const pagas = lavagens.filter(a=>!a.free).length;
+  const comDesc = done.filter(a=>apptDesc(a)>0).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const desc = comDesc.reduce((s,a)=>s+apptDesc(a),0);
+  const exps = store.exps.filter(e=>dentro(e.date));
+  const gasto = exps.reduce((s,e)=>s+Number(e.amount),0);
+  const com = comissaoPeriodo(appts);
+  // por serviço: o desconto é dividido proporcionalmente, assim a soma bate com o faturamento
+  const serv={}; SERVICES.forEach(x=>serv[x.id]={q:0,valor:0});
+  done.forEach(a=>{ const bruto=apptGross(a), liq=a.free?0:apptTotal(a);
+    a.services.forEach(id=>{ if(!serv[id]) return; serv[id].q++; serv[id].valor += bruto ? liq*precoEm(id,a.date)/bruto : 0; }); });
+  const dias={}; done.forEach(a=>{ const d=dias[a.date]=dias[a.date]||{carros:0,fat:0}; if(ehLavagem(a)) d.carros++; if(!a.free) d.fat+=apptTotal(a); });
+  const primeira={}; store.appts.filter(a=>a.status==='done').forEach(a=>{ const k=chaveCliente(a); if(k && (!primeira[k]||a.date<primeira[k])) primeira[k]=a.date; });
+  const clientes=[...new Set(done.map(chaveCliente).filter(Boolean))];
+  return { ini, fim, appts, done, lavagens, gratis, comDesc, desc, fat, exps, gasto, com, serv, dias,
+    valorGratis: gratis.reduce((s,a)=>s+apptGross(a),0),
+    ticket: pagas ? fat/pagas : 0,
+    lucro: fat-gasto-com.total,
+    pendentes: appts.filter(a=>a.status!=='done' && a.date<ymd(new Date())),
+    clientes: clientes.length, novos: clientes.filter(k=>primeira[k]>=ini).length };
+}
+// compara com o período anterior; se o atual ainda está correndo, compara o mesmo trecho
+function comparativo(p, r, atual){
+  const ref=deYmd(r.ini), ant=periodRange(p, deslocar(p,ref,-1)), hoje=ymd(new Date());
+  let fim=ant.fim, parcial='';
+  if(hoje>=r.ini && hoje<r.fim){
+    const corte=ymd(somaDias(deYmd(ant.ini), Math.round((deYmd(hoje)-ref)/864e5)));
+    if(corte<fim){ fim=corte; parcial=' (mesmo trecho)'; }
+  }
+  const b=resumo(ant.ini, fim);
+  const nome = p==='day'?'ao dia anterior' : p==='week'?'à semana anterior' : p==='month'?'a '+MESES[deYmd(ant.ini).getMonth()] : 'a '+deYmd(ant.ini).getFullYear();
+  if(!b.fat) return '';
+  const pct=Math.round((atual.fat-b.fat)/b.fat*100);
+  return `${pct>0?'▲':pct<0?'▼':'='} ${Math.abs(pct)}% em relação ${nome}${parcial}: ${money(b.fat)}`;
+}
+const linha = (titulo, sub, valor, acao) => `<div class="lin"${acao?` onclick="${acao}"`:''}><div class="a"><b>${titulo}</b>${sub?`<small>${sub}</small>`:''}</div><div class="z mono">${valor}</div></div>`;
+
+function renderNav(r){
+  const hoje=new Date(), atual=periodRange(dashPeriod,hoje);
+  document.getElementById('pLabel').textContent = rotuloPeriodo(dashPeriod, r);
+  document.getElementById('pNow').style.display = r.ini===atual.ini ? 'none' : 'block';
+  const dia=document.getElementById('pDia'), mes=document.getElementById('pMes'), ano=document.getElementById('pAno');
+  dia.style.display = (dashPeriod==='day'||dashPeriod==='week') ? '' : 'none';
+  mes.style.display = dashPeriod==='month' ? '' : 'none';
+  ano.style.display = dashPeriod==='year' ? '' : 'none';
+  dia.value = dashPeriod==='week' ? r.ini : ymd(refData());
+  const primeiro = [...store.appts.map(a=>a.date), ...store.exps.map(e=>e.date), ymd(hoje), r.ini].filter(Boolean).sort()[0];
+  const opMes=[]; for(let d=new Date(hoje.getFullYear(),hoje.getMonth()+1,1,12); ymd(d).slice(0,7)>=primeiro.slice(0,7); d=deslocar('month',d,-1))
+    opMes.push(`<option value="${ymd(d)}">${MESES[d.getMonth()]} ${d.getFullYear()}</option>`);
+  mes.innerHTML=opMes.join(''); mes.value = r.ini.slice(0,7)+'-01';
+  const opAno=[]; for(let y=hoje.getFullYear(); y>=Number(primeiro.slice(0,4)); y--) opAno.push(`<option value="${y}-01-01">${y}</option>`);
+  ano.innerHTML=opAno.join(''); ano.value = r.ini.slice(0,4)+'-01-01';
+}
+function irPeriodo(p, ds){
+  dashPeriod=p; dashRef=deYmd(ds);
+  document.querySelectorAll('#periodTabs button').forEach(x=>x.classList.toggle('on',x.dataset.p===p));
+  renderDash(); window.scrollTo(0,0);
+}
+function moverPeriodo(n){ dashRef=deslocar(dashPeriod, refData(), n); renderDash(); }
+function periodoAtual(){ dashRef=null; renderDash(); }
+['pDia','pMes','pAno'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('change',()=>{ if(el.value){ dashRef=deYmd(el.value); renderDash(); } });
+});
+document.getElementById('pDia').addEventListener('click', e=>{ try{ e.target.showPicker(); }catch(_){} });
 
 function renderDash(){
-  const r = periodRange(dashPeriod);
-  const appts = store.appts.filter(a=>inRange(a.date,r));
-  const done = appts.filter(a=>a.status==='done');
-  const lavagens = done.filter(ehLavagem);            // cera avulsa não conta como carro
-  const gratis   = lavagens.filter(a=>a.free);        // permutas + cortesias (sem entrada)
-  const pagas    = lavagens.filter(a=>!a.free);       // lavagens que entraram no caixa
-  const fat = done.reduce((s,a)=>s+(a.free?0:apptTotal(a)),0);   // faturamento ignora gratuitas/permutas
-  const exps = store.exps.filter(e=>inRange(e.date,r));
-  const gasto = exps.reduce((s,e)=>s+Number(e.amount),0);
-  document.getElementById('kFat').textContent = money(fat);
-  document.getElementById('kFatSub').textContent =
-    `${lavagens.length} lavagem${lavagens.length!==1?'s':''} concluída${lavagens.length!==1?'s':''}`
-    + (gratis.length?` · ${gratis.length} sem entrada`:'');
-  // descontos: só os de lavagens concluídas entram na conta (o que de fato saiu do caixa)
-  const comDesc = done.filter(a=>apptDesc(a)>0).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
-  const totDesc = comDesc.reduce((s,a)=>s+apptDesc(a),0);
-  const tabela  = fat + totDesc;
-  if(totDesc) document.getElementById('kFatSub').textContent += ` · ${money(totDesc)} em descontos`;
-  document.getElementById('kDesc').textContent = money2(totDesc);
-  document.getElementById('kDescSub').textContent = comDesc.length
-    ? `${comDesc.length} lavage${comDesc.length===1?'m':'ns'} com desconto · ${tabela?Math.round(totDesc/tabela*100):0}% do valor de tabela (${money(tabela)})`
+  const r = periodRange(dashPeriod, refData());
+  const x = resumo(r.ini, r.fim);
+  const $ = id => document.getElementById(id);
+  renderNav(r);
+  $('kFat').textContent = money(x.fat);
+  $('kFatSub').textContent = plural(x.lavagens.length,'lavagem concluída','lavagens concluídas')
+    + (x.gratis.length?` · ${x.gratis.length} sem entrada`:'') + (x.desc?` · ${money(x.desc)} em descontos`:'');
+  $('kComp').textContent = comparativo(dashPeriod, r, x);
+  $('kAlerta').innerHTML = x.pendentes.length
+    ? `<div class="alerta">${plural(x.pendentes.length,'agendamento de dia que já passou não foi concluído','agendamentos de dias que já passaram não foram concluídos')} e não entra${x.pendentes.length===1?'':'m'} no faturamento (${money(x.pendentes.reduce((s,a)=>s+(a.free?0:apptTotal(a)),0))}).</div>` : '';
+  $('kCars').textContent = x.lavagens.length;
+  $('kCarsSub').textContent = plural(x.appts.length,'agendamento','agendamentos') + (x.gratis.length?` · ${x.gratis.length} sem entrada`:'');
+  $('kTicket').textContent = money(x.ticket);
+  $('kGasto').textContent = money(x.gasto);
+  $('kGastoSub').textContent = plural(x.exps.length,'lançamento','lançamentos');
+  $('kComissao').textContent = money2(x.com.total);
+  $('kComissaoSub').textContent = `${plural(x.com.carros,'carro comissionado','carros comissionados')} · ${FUNCIONARIOS} funcionários`
+    + (x.com.diasNaMeta?` · ${plural(x.com.diasNaMeta,'dia na meta','dias na meta')}`:'');
+  $('kLucro').textContent = money(x.lucro); $('kLucro').style.color = x.lucro>=0?'var(--green)':'var(--red-soft)';
+  $('kLucro').nextElementSibling.textContent = 'faturamento − custos − comissão';
+
+  $('kDesc').textContent = money2(x.desc);
+  $('kDescSub').textContent = x.comDesc.length
+    ? `${plural(x.comDesc.length,'lavagem com desconto','lavagens com desconto')} · ${Math.round(x.desc/(x.fat+x.desc)*100)}% do valor de tabela`
     : 'nenhum desconto no período';
-  document.getElementById('kDescList').innerHTML = comDesc.map(a=>`
+  $('kDescList').innerHTML = x.comDesc.slice(0,30).map(a=>`
     <div class="disc-row" onclick="openApptDetail('${a.id}')" style="cursor:pointer">
       <div style="min-width:0"><div style="font-weight:700">${escH(a.customer||'Sem nome')}</div>
-        <div class="dd">${a.date.split('-').reverse().slice(0,2).join('/')} · ${money(apptGross(a))} → ${money2(apptTotal(a))} · ${escH(a.discountReason)||'sem motivo'}</div></div>
+        <div class="dd">${curta(a.date)} · ${money(apptGross(a))} → ${money2(apptTotal(a))} · ${escH(a.discountReason)||'sem motivo'}</div></div>
       <div class="dv mono">− ${money2(apptDesc(a))}</div></div>`).join('');
-  document.getElementById('kCars').textContent = lavagens.length;
-  document.getElementById('kCarsSub').textContent = `${appts.length} agendado${appts.length!==1?'s':''}`
-    + (gratis.length?` · ${gratis.length} gratuita${gratis.length!==1?'s':''}/permuta`:'');
-  document.getElementById('kTicket').textContent = money(pagas.length?fat/pagas.length:0);
-  document.getElementById('kGasto').textContent = money(gasto);
-  document.getElementById('kGastoSub').textContent = `${exps.length} lançamento${exps.length!==1?'s':''}`;
-  const com=comissaoPeriodo(appts);
-  document.getElementById('kComissao').textContent = money2(com.total);
-  document.getElementById('kComissaoSub').textContent =
-    `${com.carros} carro${com.carros!==1?'s':''} comissionado${com.carros!==1?'s':''} · ${FUNCIONARIOS} funcionários`
-    + (com.diasNaMeta?` · ${com.diasNaMeta} dia${com.diasNaMeta>1?'s':''} na meta`:'');
 
-  const lucro=fat-gasto-com.total, kl=document.getElementById('kLucro');
-  kl.textContent = money(lucro); kl.style.color = lucro>=0?'var(--green)':'var(--red-soft)';
-  document.querySelector('#kLucro').nextElementSibling.textContent='faturamento − custos − comissão';
-  renderBars();
-  renderCustos(exps);
+  $('rServ').innerHTML = SERVICES.map(s=>linha(s.name.replace('Lavagem simples — ',''), plural(x.serv[s.id].q,'feito','feitos'), money(x.serv[s.id].valor))).join('')
+    + (x.gratis.length?linha('Cortesias e permutas', `${plural(x.gratis.length,'lavagem','lavagens')} sem entrada · valor de tabela`, money(x.valorGratis)):'');
+
+  const dias = Object.keys(x.dias).sort(), nd = dias.length;
+  const melhor = dias.slice().sort((a,b)=>x.dias[b].fat-x.dias[a].fat)[0];
+  $('rDest').innerHTML = !nd ? '<div class="empty-mini">Nenhuma lavagem concluída no período.</div>' : [
+    dashPeriod!=='day' ? linha('Dias trabalhados', 'com lavagem concluída', nd) : '',
+    dashPeriod!=='day' ? linha('Média por dia', `${(x.lavagens.length/nd).toFixed(1).replace('.',',')} carros`, money(x.fat/nd)) : '',
+    dashPeriod!=='day' ? linha('Melhor dia', `${DOWL[deYmd(melhor).getDay()]}, ${curta(melhor)} · ${plural(x.dias[melhor].carros,'carro','carros')}`, money(x.dias[melhor].fat), `irPeriodo('day','${melhor}')`) : '',
+    linha('Clientes atendidos', `${plural(x.novos,'novo','novos')} · ${x.clientes-x.novos} voltando`, x.clientes),
+  ].join('');
+
+  renderDetalhe(x);
+  renderBars(x);
+  renderCustos(x.exps);
 }
-function renderBars(){
-  const wrap=document.getElementById('bars'); wrap.innerHTML='';
+function renderDetalhe(x){
+  const tit=document.getElementById('rDetTit'), el=document.getElementById('rDet');
   if(dashPeriod==='day'){
-    document.getElementById('chartTitle').textContent='Carros por horário (hoje)';
-    const dateStr=ymd(new Date());
-    const done=store.appts.filter(a=>a.date===dateStr && a.status==='done' && ehLavagem(a));
-    const buckets={}; timeSlots(dateStr).filter((_,i)=>i%2===0).forEach(t=>buckets[t.slice(0,2)+'h']=0);
-    done.forEach(a=>{const h=a.time.slice(0,2)+'h'; buckets[h]=(buckets[h]||0)+1;});
-    return drawBars(buckets);
+    tit.textContent='Lavagens do dia';
+    el.innerHTML = x.appts.slice().sort((a,b)=>a.time.localeCompare(b.time)).map(a=>
+      linha(`${a.time} · ${escH(a.customer||'Sem nome')}`,
+        `${escH(apptSvcNames(a))}${a.plate?' · '+escH(a.plate):''} · ${a.status==='done'?'concluído':a.date<ymd(new Date())?'não concluído':'agendado'}`,
+        a.free?(a.freeType==='permuta'?'Permuta':'Cortesia'):money(apptTotal(a)), `openApptDetail('${a.id}')`)).join('')
+      || '<div class="empty-mini">Nada neste dia.</div>';
+    return;
   }
-  document.getElementById('chartTitle').textContent='Carros por dia';
-  const days=dashPeriod==='week'?7:new Date().getDate();
-  const buckets={}; const now=new Date(); now.setHours(0,0,0,0);
-  for(let i=days-1;i>=0;i--){ const d=new Date(now); d.setDate(now.getDate()-i);
-    buckets[`${d.getDate()}/${d.getMonth()+1}`]={date:ymd(d),v:0}; }
-  store.appts.filter(a=>a.status==='done' && ehLavagem(a)).forEach(a=>{ Object.values(buckets).forEach(b=>{ if(b.date===a.date) b.v++; }); });
-  const simple={}; Object.entries(buckets).forEach(([k,v])=>simple[k]=v.v); drawBars(simple);
+  if(dashPeriod==='year'){
+    tit.textContent='Mês a mês';
+    const ano=x.ini.slice(0,4);
+    el.innerHTML = MESES.map((nome,i)=>{
+      const r=periodRange('month', new Date(Number(ano),i,1,12)), m=resumo(r.ini,r.fim);
+      if(!m.done.length && !m.exps.length) return '';
+      return linha(nome[0].toUpperCase()+nome.slice(1), `${plural(m.lavagens.length,'carro','carros')} · custos ${money(m.gasto)} · lucro ${money(m.lucro)}`, money(m.fat), `irPeriodo('month','${r.ini}')`);
+    }).join('') || '<div class="empty-mini">Nada neste ano.</div>';
+    return;
+  }
+  tit.textContent='Dia a dia';
+  // dias que ainda não aconteceram ficam de fora
+  const datas=[...new Set([...x.appts.map(a=>a.date).filter(d=>d<=ymd(new Date())), ...x.exps.map(e=>e.date)])].sort().reverse();
+  el.innerHTML = datas.map(ds=>{
+    const d=resumo(ds,ds);
+    return linha(`${DOWL[deYmd(ds).getDay()]}, ${curta(ds)}`, `${plural(d.lavagens.length,'carro','carros')} · custos ${money(d.gasto)} · lucro ${money(d.lucro)}`, money(d.fat), `irPeriodo('day','${ds}')`);
+  }).join('') || '<div class="empty-mini">Nada neste período.</div>';
 }
-function drawBars(buckets){
-  const wrap=document.getElementById('bars'); const max=Math.max(1,...Object.values(buckets));
-  const entries=Object.entries(buckets); const step=Math.max(1,Math.ceil(entries.length/8));
-  entries.forEach(([k,v],i)=>{
+function renderBars(x){
+  const pontos=[];                                    // {rotulo, fat, carros, ir}
+  const soma = lista => ({ fat:lista.reduce((s,a)=>s+(a.free?0:apptTotal(a)),0), carros:lista.filter(ehLavagem).length });
+  if(dashPeriod==='day'){
+    const horas=[...new Set([...timeSlots(x.ini), ...x.done.map(a=>a.time)].map(t=>t.slice(0,2)))].sort();
+    horas.forEach(h=>pontos.push({rotulo:h+'h', ...soma(x.done.filter(a=>a.time.slice(0,2)===h))}));
+  }else if(dashPeriod==='year'){
+    const ano=x.ini.slice(0,4);
+    MON.forEach((m,i)=>{ const k=`${ano}-${pad(i+1)}`; pontos.push({rotulo:m, ir:['month',k+'-01'], ...soma(x.done.filter(a=>a.date.startsWith(k)))}); });
+  }else{
+    for(let d=deYmd(x.ini); ymd(d)<=x.fim; d=somaDias(d,1)){
+      const ds=ymd(d); pontos.push({rotulo:dashPeriod==='week'?DOW[d.getDay()]:String(d.getDate()), ir:['day',ds], ...soma(x.done.filter(a=>a.date===ds))});
+    }
+  }
+  document.getElementById('chartTitle').textContent = (chartModo==='fat'?'Faturamento':'Carros') +
+    (dashPeriod==='day'?' por horário':dashPeriod==='year'?' por mês':' por dia');
+  drawBars(pontos);
+}
+function drawBars(pontos){
+  const wrap=document.getElementById('bars'); wrap.innerHTML='';
+  wrap.style.gap = pontos.length>14 ? '2px' : '6px';
+  const max=Math.max(1,...pontos.map(p=>p[chartModo])), step=pontos.length>14 ? 5 : 1;
+  pontos.forEach((p,i)=>{
     const col=document.createElement('div'); col.className='bar-col';
-    col.innerHTML=`<div class="bar" style="height:${(v/max)*100}%"></div><div class="bl">${i%step===0?k:''}</div>`;
-    col.title=`${k}: ${v}`; wrap.appendChild(col);
+    col.innerHTML=`<div class="bar" style="height:${p[chartModo]/max*100}%"></div><div class="bl">${i%step===0?p.rotulo:'&nbsp;'}</div>`;
+    col.title=`${p.rotulo}: ${money(p.fat)} · ${p.carros} carro(s)`;
+    col.onclick = p.ir ? ()=>irPeriodo(...p.ir) : ()=>toast(col.title);
+    wrap.appendChild(col);
   });
 }
+document.getElementById('chartSw').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  chartModo=b.dataset.m;
+  document.querySelectorAll('#chartSw button').forEach(x=>x.classList.toggle('on',x===b));
+  renderDash();
+});
+
+/* ---------- EXPORTAR ---------- */
+async function salvarArquivo(blob, nome){
+  const file=new File([blob], nome, {type:blob.type});
+  if(/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file]}); return; }catch(e){ if(e.name==='AbortError') return; }
+  }
+  const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=nome; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url), 5000); toast('Arquivo salvo ✓');
+}
+const nomeArquivo = (r, ext) => `NewWash-${dashPeriod==='year'?r.ini.slice(0,4):dashPeriod==='month'?r.ini.slice(0,7):dashPeriod==='week'?r.ini+'_a_'+r.fim:r.ini}.${ext}`;
+function baixarPlanilha(){
+  const r=periodRange(dashPeriod, refData()), x=resumo(r.ini,r.fim);
+  const num = n => Number(n).toFixed(2).replace('.',',');
+  // texto que começa com = + - @ viraria fórmula no Excel
+  const txt = v => { let t=String(v??''); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return '"'+t.replace(/"/g,'""')+'"'; };
+  const br = ds => ds.split('-').reverse().join('/');
+  const L=[['Data','Hora','Cliente','Telefone','Placa','Serviços','Tabela','Desconto','Motivo do desconto','Cobrança','Valor recebido','Situação'].join(';')];
+  x.appts.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(a=>{
+    const done=a.status==='done';
+    L.push([br(a.date),a.time,txt(a.customer),txt(a.phone),txt(a.plate),txt(apptSvcNames(a)),num(apptGross(a)),num(apptDesc(a)),txt(a.discountReason),
+      a.free?(a.freeType==='permuta'?'Permuta':'Cortesia'):'Paga', num(done&&!a.free?apptTotal(a):0), done?'Concluído':'Não concluído'].join(';'));
+  });
+  L.push('', ['Custos'].join(';'), ['Data','Categoria','Descrição','Valor'].join(';'));
+  x.exps.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>L.push([br(e.date),txt(catById(e.cat).name),txt(e.desc),num(e.amount)].join(';')));
+  L.push('', 'Resumo', 'Faturamento;'+num(x.fat), 'Custos;'+num(x.gasto), 'Comissão;'+num(x.com.total), 'Lucro;'+num(x.lucro));
+  salvarArquivo(new Blob(['\ufeff'+L.join('\r\n')], {type:'text/csv'}), nomeArquivo(r,'csv'));
+}
+function baixarRelatorioPDF(){
+  if(!window.jspdf){ toast('Sem internet para gerar o PDF'); return; }
+  const r=periodRange(dashPeriod, refData()), x=resumo(r.ini,r.fim);
+  const pdf=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true});
+  const W=pdf.internal.pageSize.getWidth(), H=pdf.internal.pageSize.getHeight(), M=40;
+  const limpo = t => String(t??'').replace(/−/g,'-').replace(/—/g,'-').replace(/→/g,'>').replace(/[^\x20-\xFF]/g,'');
+  let y=0;
+  const escrever=(t,px,py,o)=>pdf.text(limpo(t),px,py,o);
+  const cabe = h => { if(y+h>H-M){ pdf.addPage(); y=M; } };
+  pdf.setFillColor(10,10,10); pdf.rect(0,0,W,86,'F'); pdf.setFillColor(193,18,31); pdf.rect(0,86,W,5,'F');
+  pdf.setTextColor(255); pdf.setFont('helvetica','bold'); pdf.setFontSize(18); escrever('NEW WASH EXPRESS',M,40);
+  pdf.setFontSize(11); pdf.setFont('helvetica','normal'); escrever('Relatório - '+rotuloPeriodo(dashPeriod,r),M,62);
+  pdf.setFontSize(9); escrever('Gerado em '+new Date().toLocaleDateString('pt-BR'),W-M,62,{align:'right'});
+  y=122;
+  const secao = t => { cabe(52); y+=10; pdf.setFont('helvetica','bold'); pdf.setFontSize(11); pdf.setTextColor(193,18,31); escrever(t.toUpperCase(),M,y); y+=7; pdf.setDrawColor(20); pdf.line(M,y,W-M,y); y+=15; };
+  const item = (a,b,forte) => { cabe(18); pdf.setFont('helvetica',forte?'bold':'normal'); pdf.setFontSize(10); pdf.setTextColor(25); escrever(a,M,y); escrever(b,W-M,y,{align:'right'}); pdf.setDrawColor(232); pdf.line(M,y+6,W-M,y+6); y+=19; };
+  secao('Resumo');
+  item('Faturamento', money2(x.fat), true);
+  item('Carros lavados', String(x.lavagens.length));
+  item('Ticket médio', money2(x.ticket));
+  item('Custos', money2(x.gasto));
+  item('Comissão da equipe', money2(x.com.total));
+  item('Lucro (faturamento - custos - comissão)', money2(x.lucro), true);
+  item('Descontos concedidos', money2(x.desc));
+  item('Cortesias e permutas (valor de tabela)', `${x.gratis.length} · ${money2(x.valorGratis)}`);
+  item('Clientes atendidos (novos)', `${x.clientes} (${x.novos})`);
+  if(x.pendentes.length) item('Agendamentos passados sem concluir', String(x.pendentes.length));
+  secao('Por serviço');
+  SERVICES.forEach(s=>item(`${s.name.replace('Lavagem simples — ','')}  (${x.serv[s.id].q})`, money2(x.serv[s.id].valor)));
+  if(x.exps.length){
+    secao('Custos por categoria');
+    COST_CATS.forEach(c=>{ const v=x.exps.filter(e=>catById(e.cat).id===c.id).reduce((s,e)=>s+Number(e.amount),0); if(v) item(c.name, money2(v)); });
+    secao('Lançamentos de custos');
+    x.exps.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>item(`${curta(e.date)}  ${String(e.desc||catById(e.cat).name).slice(0,60)}`, money2(e.amount)));
+  }
+  if(dashPeriod==='year'){
+    secao('Mês a mês (carros · faturamento · lucro)');
+    MESES.forEach((nome,i)=>{ const p=periodRange('month',new Date(Number(r.ini.slice(0,4)),i,1,12)), m=resumo(p.ini,p.fim);
+      if(m.done.length||m.exps.length) item(nome[0].toUpperCase()+nome.slice(1), `${m.lavagens.length} · ${money2(m.fat)} · ${money2(m.lucro)}`); });
+  }else if(dashPeriod!=='day'){
+    secao('Dia a dia (carros · faturamento)');
+    Object.keys(x.dias).sort().forEach(ds=>item(`${DOWL[deYmd(ds).getDay()]}, ${curta(ds)}`, `${x.dias[ds].carros} · ${money2(x.dias[ds].fat)}`));
+  }else{
+    secao('Lavagens do dia');
+    x.appts.slice().sort((a,b)=>a.time.localeCompare(b.time)).forEach(a=>item(`${a.time}  ${(a.customer||'Sem nome').slice(0,30)} - ${apptSvcNames(a)}`.slice(0,82),
+      a.status!=='done'?(a.date<ymd(new Date())?'não concluído':'agendado'):a.free?(a.freeType==='permuta'?'permuta':'cortesia'):money2(apptTotal(a))));
+  }
+  if(x.comDesc.length){
+    secao('Descontos');
+    x.comDesc.forEach(a=>item(`${curta(a.date)}  ${(a.customer||'Sem nome').slice(0,28)} - ${String(a.discountReason||'sem motivo').slice(0,42)}`, money2(apptDesc(a))));
+  }
+  salvarArquivo(pdf.output('blob'), nomeArquivo(r,'pdf'));
+}
+
 function renderCustos(exps){
   // category summary
   const cs=document.getElementById('catSummary'); cs.innerHTML='';
@@ -1829,7 +2102,7 @@ function renderCustos(exps){
 }
 document.getElementById('periodTabs').addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b) return;
-  dashPeriod=b.dataset.p;
+  dashPeriod=b.dataset.p; dashRef=null;
   document.querySelectorAll('#periodTabs button').forEach(x=>x.classList.toggle('on',x===b));
   renderDash();
 });
@@ -1839,6 +2112,7 @@ document.getElementById('dashSubtabs').addEventListener('click',e=>{
   document.querySelectorAll('#dashSubtabs button').forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.dash-panel').forEach(p=>p.classList.toggle('on',p.id==='panel-'+dashPanel));
   document.getElementById('periodTabs').style.display = dashPanel==='docs' ? 'none' : 'flex';
+  document.getElementById('perNav').style.display = dashPanel==='docs' ? 'none' : 'block';
   if(dashPanel==='docs') renderDocs();
 });
 
@@ -2295,7 +2569,7 @@ function reconhecerCliente(){
   </div>`;
 }
 async function carregarClientes(){
-  const {data,error} = await sb.from('clients').select('*');
+  const {data,error} = await buscarTudo('clients');
   const local = JSON.parse(localStorage.getItem('nw_clients')||'{}');
   if(error){ cliCloud=false; CLI=local; }
   else{
@@ -2305,7 +2579,7 @@ async function carregarClientes(){
     if(pend.length){ const {error:e2}=await sb.from('clients').upsert(pend); if(!e2){ pend.forEach(r=>CLI[r.id]=r); localStorage.removeItem('nw_clients'); } }
     sb.channel('nw-clients')
       .on('postgres_changes',{event:'*',schema:'public',table:'clients'},async()=>{
-        const {data}=await sb.from('clients').select('*'); CLI={}; (data||[]).forEach(r=>CLI[r.id]=r);
+        const {data}=await buscarTudo('clients'); CLI={}; (data||[]).forEach(r=>CLI[r.id]=r);
         renderClientes(); renderSlots(); })
       .subscribe();
   }
@@ -2332,11 +2606,20 @@ function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg
 document.getElementById('fPlaca').addEventListener('input',e=>e.target.value=e.target.value.toUpperCase());
 
 /* ---------- SINCRONIZAÇÃO / NUVEM ---------- */
+async function buscarTudo(tabela){
+  let tudo=[];
+  for(let de=0;;de+=1000){
+    const {data,error}=await sb.from(tabela).select('*').order('id').range(de,de+999);
+    if(error) return {error};
+    tudo=tudo.concat(data||[]);
+    if((data||[]).length<1000) return {data:tudo};
+  }
+}
 async function loadAll(){
   carregarAvarias();
   const [ap,ex,dc] = await Promise.all([
-    sb.from('appointments').select('*'),
-    sb.from('expenses').select('*'),
+    buscarTudo('appointments'),
+    buscarTudo('expenses'),
     sb.from('documents').select('*').order('created_at',{ascending:false}),
   ]);
   if(ap.error||ex.error||dc.error){ console.error(ap.error||ex.error||dc.error); toast('Erro ao carregar da nuvem'); return; }
@@ -2348,8 +2631,8 @@ async function loadAll(){
   renderClientes();
 }
 async function reload(table){
-  if(table==='appointments'){ const {data}=await sb.from('appointments').select('*'); DB.appts=(data||[]).map(apptFromRow); renderSlots(); renderDateStrip(); if(dashUnlocked) renderDash(); renderClientes(); }
-  else if(table==='expenses'){ const {data}=await sb.from('expenses').select('*'); DB.exps=(data||[]).map(expFromRow); if(dashUnlocked) renderDash(); }
+  if(table==='appointments'){ const {data}=await buscarTudo('appointments'); if(!data) return; DB.appts=(data||[]).map(apptFromRow); renderSlots(); renderDateStrip(); if(dashUnlocked) renderDash(); renderClientes(); }
+  else if(table==='expenses'){ const {data}=await buscarTudo('expenses'); if(!data) return; DB.exps=(data||[]).map(expFromRow); if(dashUnlocked) renderDash(); }
   else if(table==='documents'){ const {data}=await sb.from('documents').select('*').order('created_at',{ascending:false}); DB.docs=(data||[]).map(docFromRow); if(dashPanel==='docs') renderDocs(); }
 }
 /* ---------- NOTIFICAÇÕES ---------- */
