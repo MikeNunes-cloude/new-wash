@@ -371,6 +371,20 @@
   .alerta{background:rgba(245,165,36,.1);border:1px solid rgba(245,165,36,.4);color:#f5c66b;border-radius:14px;padding:12px 14px;font-size:12.5px;font-weight:600;line-height:1.45;margin-bottom:12px}
   .bloco{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:12px}
   .bloco h3{font-size:13px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+  button.alerta{display:block;width:100%;text-align:left;font-family:inherit;cursor:pointer}
+  button.alerta b{display:block;margin-top:6px;color:#fff}
+  .appt.missed{opacity:.55;border-left-color:var(--muted-2)}
+  .pend-info{font-size:13px;color:var(--muted);font-weight:600;margin-bottom:12px}
+  .pend-card{background:var(--black);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+  .pend-top{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
+  .pend-top small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+  .pend-top>span{font-weight:800;white-space:nowrap}
+  .pend-acts{display:flex;gap:8px;margin-top:12px}
+  .pend-acts button{flex:1;padding:12px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line);color:#fff;font-weight:800;font-size:13.5px}
+  .pend-acts button.sim{background:#1fa855;border-color:#1fa855}
+  .pend-res{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:13px;font-weight:800;color:var(--muted)}
+  .pend-res.ok{color:var(--green)}
+  .pend-res button{font-size:12px;font-weight:700;color:var(--red-soft);padding:6px 4px}
   .lin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:13.5px}
   .lin:last-child{border-bottom:0}
   .lin .a{min-width:0}.lin .a b{display:block;font-weight:700}
@@ -847,6 +861,12 @@
   </div>
 </div>
 
+<div class="sheet" id="pendSheet">
+  <div class="grab"></div>
+  <div class="sheet-head"><h2>Conferir agendamentos</h2><button class="close" onclick="closeSheet()">✕</button></div>
+  <div class="sheet-body" id="pendBody"></div>
+</div>
+
 <div class="sheet" id="apptSheet">
   <div class="grab"></div>
   <div class="sheet-head"><h2 id="adTitle">Agendamento</h2><button class="close" onclick="closeSheet()">✕</button></div>
@@ -1210,6 +1230,7 @@ const apptTotal = a => apptGross(a) - apptDesc(a);                              
 const apptVehIcon = a => { const m=a.services.map(svcById).find(s=>s&&s.main); return m?m.icon:'drop'; };
 // só é CARRO quem tem uma das 3 lavagens; cera avulsa não conta
 const ehLavagem = a => (a.services||[]).some(id => svcById(id)?.main);
+const faltou = a => a.status==='missed';        // cliente não veio: não conta como carro nem dinheiro
 const apptSvcNames = a => a.services.map(id=>svcById(id)?.name.replace('Lavagem simples — ','').replace(' líquida','')).join(' + ');
 
 function renderSlots(){
@@ -1236,12 +1257,12 @@ function renderSlots(){
       slot.querySelector('.body').onclick = ()=>openBooking(t);
     }else{
       const cards = items.map(a=>`
-        <div class="appt ${a.status==='done'?'done':''}" data-id="${a.id}">
+        <div class="appt ${a.status==='done'?'done':''}${faltou(a)?' missed':''}" data-id="${a.id}">
           <div class="veh">${svg(apptVehIcon(a),18)}</div>
           <div class="info"><div class="nm">${a.customer||'Sem nome'} ${seloHTML(planoDoAppt(a))}</div>
             <div class="sv">${apptSvcNames(a)}${a.plate?' · '+a.plate:''}${vistoriaDe(a.id).fotos.length?'<span class="flag" title="Avaria registrada"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3L2 20h20z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/></svg></span>':''}</div></div>
           <div class="rgt"><div class="val mono">${a.free?`<span class="free-badge">${a.freeType==='permuta'?'PERMUTA':'CORTESIA'}</span>`:money(apptTotal(a))+(apptDesc(a)?`<span class="disc-mini">−${money(apptDesc(a))} desc.</span>`:'')}</div>
-            <div class="st">${a.status==='done'?'✓ concluído':'agendado'}</div></div>
+            <div class="st">${a.status==='done'?'✓ concluído':faltou(a)?'não veio':'agendado'}</div></div>
         </div>`).join('');
       slot.innerHTML = label + `<div class="body">${cards}<button class="add-mini">+ adicionar neste horário</button></div>`;
       slot.querySelectorAll('.appt').forEach(el=>el.onclick=()=>openApptDetail(el.dataset.id));
@@ -1742,18 +1763,19 @@ function openApptDetail(id){
     ${foneZap(a.phone)
       ? `<button class="btn wa" style="margin-bottom:10px" onclick="printOS('${a.id}')">${svg('chat',18)} Enviar OS no WhatsApp</button>`
       : `<button class="btn ghost" style="margin-bottom:10px" onclick="printOS('${a.id}')">${svg('share',18)} Ver / compartilhar OS</button>`}
-    ${a.status==='done'
+    ${a.status!=='scheduled'
       ? `<button class="btn ghost" onclick="setApptStatus('scheduled')">${svg('undo',18)} Reabrir agendamento</button>`
-      : `<button class="btn" onclick="setApptStatus('done')">${svg('check',18)} Marcar como concluído</button>`}
+      : `<button class="btn" onclick="setApptStatus('done')">${svg('check',18)} Marcar como concluído</button>
+         ${a.date<=ymd(new Date())?`<button class="btn ghost" style="margin-top:10px" onclick="setApptStatus('missed')">Cliente não veio</button>`:''}`}
     <div class="mgr-actions"><button class="btn danger" onclick="deleteAppt()">Cancelar agendamento</button></div>`;
-  document.getElementById('adTitle').textContent = a.status==='done'?'Lavagem concluída':'Agendamento';
+  document.getElementById('adTitle').textContent = a.status==='done'?'Lavagem concluída':faltou(a)?'Não compareceu':'Agendamento';
   openSheet('apptSheet');
 }
 function setApptStatus(st){
   const a=DB.appts.find(x=>x.id===curAppt.id);
   a.status=st; a.doneAt=(st==='done')?Date.now():null; markOwn(a.id);
   sbErr(sb.from('appointments').update({status:a.status,done_at:a.doneAt}).eq('id',a.id));
-  closeSheet(); renderSlots(); toast(st==='done'?'Lavagem concluída ✓':'Agendamento reaberto');
+  closeSheet(); renderSlots(); toast(st==='done'?'Lavagem concluída ✓':st==='missed'?'Marcado: cliente não veio':'Agendamento reaberto');
 }
 function deleteAppt(){
   const id=curAppt.id; DB.appts = DB.appts.filter(x=>x.id!==id);
@@ -1860,7 +1882,8 @@ function resumo(ini, fim){
     valorGratis: gratis.reduce((s,a)=>s+apptGross(a),0),
     ticket: pagas ? fat/pagas : 0,
     lucro: fat-gasto-com.total,
-    pendentes: appts.filter(a=>a.status!=='done' && a.date<ymd(new Date())),
+    pendentes: appts.filter(a=>a.status==='scheduled' && a.date<ymd(new Date())),
+    faltas: appts.filter(faltou).length,
     clientes: clientes.length, novos: clientes.filter(k=>primeira[k]>=ini).length };
 }
 // compara com o período anterior; se o atual ainda está correndo, compara o mesmo trecho
@@ -1932,9 +1955,9 @@ function renderDash(){
     + (x.gratis.length?` · ${x.gratis.length} sem entrada`:'') + (x.desc?` · ${money(x.desc)} em descontos`:'');
   $('kComp').textContent = comparativo(dashPeriod, r, x);
   $('kAlerta').innerHTML = x.pendentes.length
-    ? `<div class="alerta">${plural(x.pendentes.length,'agendamento de dia que já passou não foi concluído','agendamentos de dias que já passaram não foram concluídos')} e não entra${x.pendentes.length===1?'':'m'} no faturamento (${money(x.pendentes.reduce((s,a)=>s+(a.free?0:apptTotal(a)),0))}).</div>` : '';
+    ? `<button type="button" class="alerta" onclick="abrirPendencias()">${plural(x.pendentes.length,'agendamento de dia que já passou não foi concluído','agendamentos de dias que já passaram não foram concluídos')} (${money(x.pendentes.reduce((s,a)=>s+(a.free?0:apptTotal(a)),0))}).<b>Toque para conferir ›</b></button>` : '';
   $('kCars').textContent = x.lavagens.length;
-  $('kCarsSub').textContent = plural(x.appts.length,'agendamento','agendamentos') + (x.gratis.length?` · ${x.gratis.length} sem entrada`:'');
+  $('kCarsSub').textContent = plural(x.appts.length,'agendamento','agendamentos') + (x.gratis.length?` · ${x.gratis.length} sem entrada`:'') + (x.faltas?` · ${x.faltas} não veio`:'');
   $('kTicket').textContent = money(x.ticket);
   $('kGasto').textContent = money(x.gasto);
   $('kGastoSub').textContent = plural(x.exps.length,'lançamento','lançamentos');
@@ -1976,7 +1999,7 @@ function renderDetalhe(x){
     tit.textContent='Lavagens do dia';
     el.innerHTML = x.appts.slice().sort((a,b)=>a.time.localeCompare(b.time)).map(a=>
       linha(`${a.time} · ${escH(a.customer||'Sem nome')}`,
-        `${escH(apptSvcNames(a))}${a.plate?' · '+escH(a.plate):''} · ${a.status==='done'?'concluído':a.date<ymd(new Date())?'não concluído':'agendado'}`,
+        `${escH(apptSvcNames(a))}${a.plate?' · '+escH(a.plate):''} · ${a.status==='done'?'concluído':faltou(a)?'não veio':a.date<ymd(new Date())?'não concluído':'agendado'}`,
         a.free?(a.freeType==='permuta'?'Permuta':'Cortesia'):money(apptTotal(a)), `openApptDetail('${a.id}')`)).join('')
       || '<div class="empty-mini">Nada neste dia.</div>';
     return;
@@ -2040,6 +2063,40 @@ document.getElementById('chartSw').addEventListener('click',e=>{
   renderDash();
 });
 
+/* ---------- DAR BAIXA NOS ESQUECIDOS ---------- */
+let pendIds = [];                       // a lista fica fixa enquanto aberta, p/ permitir desfazer
+function abrirPendencias(){
+  const r=periodRange(dashPeriod, refData());
+  pendIds=resumo(r.ini,r.fim).pendentes.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).map(a=>a.id);
+  renderPendencias(); openSheet('pendSheet');
+}
+function renderPendencias(){
+  const lista=pendIds.map(id=>store.appts.find(a=>a.id===id)).filter(Boolean);
+  const faltam=lista.filter(a=>a.status==='scheduled').length;
+  document.getElementById('pendBody').innerHTML = `
+    <div class="pend-info">${faltam?`${plural(faltam,'carro para conferir','carros para conferir')}. Foi lavado ou a pessoa não veio?`:'Tudo conferido ✓'}</div>`
+    + lista.map(a=>`
+    <div class="pend-card">
+      <div class="pend-top"><div style="min-width:0"><b>${escH(a.customer||'Sem nome')}</b>
+          <small>${DOWL[deYmd(a.date).getDay()]}, ${curta(a.date)} às ${a.time}</small>
+          <small>${escH(apptSvcNames(a))}${a.plate?' · placa '+escH(a.plate):''}${a.phone?' · '+escH(a.phone):''}</small></div>
+        <span class="mono">${a.free?(a.freeType==='permuta'?'Permuta':'Cortesia'):money(apptTotal(a))}</span></div>
+      ${a.status==='scheduled'
+        ? `<div class="pend-acts"><button class="sim" onclick="darBaixa('${a.id}','done')">Foi feito</button><button onclick="darBaixa('${a.id}','missed')">Não veio</button></div>`
+        : `<div class="pend-res ${a.status==='done'?'ok':''}"><span>${a.status==='done'?'✓ Marcado como feito':'Marcado: não veio'}</span><button onclick="darBaixa('${a.id}','scheduled')">Desfazer</button></div>`}
+    </div>`).join('');
+}
+async function darBaixa(id, st){
+  const a=DB.appts.find(x=>x.id===id); if(!a) return;
+  const antes={status:a.status, doneAt:a.doneAt};
+  a.status=st;
+  a.doneAt = st==='done' ? new Date(`${a.date}T${a.time}:00`).getTime() : null;   // baixa vale no dia da lavagem
+  markOwn(a.id); renderPendencias();
+  const {error}=await sb.from('appointments').update({status:a.status,done_at:a.doneAt}).eq('id',a.id);
+  if(error){ console.error(error); Object.assign(a,antes); toast('Não foi possível salvar'); }
+  renderPendencias(); renderDash(); renderSlots(); renderClientes();
+}
+
 /* ---------- EXPORTAR ---------- */
 async function salvarArquivo(blob, nome){
   const file=new File([blob], nome, {type:blob.type});
@@ -2060,7 +2117,7 @@ function baixarPlanilha(){
   x.appts.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).forEach(a=>{
     const done=a.status==='done';
     L.push([br(a.date),a.time,txt(a.customer),txt(a.phone),txt(a.plate),txt(apptSvcNames(a)),num(apptGross(a)),num(apptDesc(a)),txt(a.discountReason),
-      a.free?(a.freeType==='permuta'?'Permuta':'Cortesia'):'Paga', num(done&&!a.free?apptTotal(a):0), done?'Concluído':'Não concluído'].join(';'));
+      a.free?(a.freeType==='permuta'?'Permuta':'Cortesia'):'Paga', num(done&&!a.free?apptTotal(a):0), done?'Concluído':faltou(a)?'Não compareceu':'Não concluído'].join(';'));
   });
   L.push('', ['Custos'].join(';'), ['Data','Categoria','Descrição','Valor'].join(';'));
   x.exps.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>L.push([br(e.date),txt(catById(e.cat).name),txt(e.desc),num(e.amount)].join(';')));
@@ -2112,7 +2169,7 @@ function baixarRelatorioPDF(){
   }else{
     secao('Lavagens do dia');
     x.appts.slice().sort((a,b)=>a.time.localeCompare(b.time)).forEach(a=>item(`${a.time}  ${(a.customer||'Sem nome').slice(0,30)} - ${apptSvcNames(a)}`.slice(0,82),
-      a.status!=='done'?(a.date<ymd(new Date())?'não concluído':'agendado'):a.free?(a.freeType==='permuta'?'permuta':'cortesia'):money2(apptTotal(a))));
+      a.status!=='done'?(faltou(a)?'não veio':a.date<ymd(new Date())?'não concluído':'agendado'):a.free?(a.freeType==='permuta'?'permuta':'cortesia'):money2(apptTotal(a))));
   }
   if(x.comDesc.length){
     secao('Descontos');
@@ -2270,7 +2327,7 @@ function entrarApp(){
 function renderDayBox(){
   const ds=ymd(selDate);
   const doDia=apptsFor(ds);
-  const carros=doDia.filter(ehLavagem);                    // carros do dia (agendados + concluídos)
+  const carros=doDia.filter(a=>ehLavagem(a) && !faltou(a));                    // carros do dia (agendados + concluídos)
   const concluidos=carros.filter(a=>a.status==='done');
   const naFila=carros.length-concluidos.length;
   const ehHoje=ymd(new Date())===ds;
@@ -2423,9 +2480,9 @@ function montarClientes(){
     const rec = CLI[c.id] || {};
     const ultimoCom = k => [...c.appts].reverse().find(a=>a[k])?.[k] || '';
     // visita = agendamento de data passada (cancelado é apagado) ou concluído hoje
-    const visitas = c.appts.filter(a=>ehLavagem(a) && (a.date<hoje || (a.date===hoje && a.status==='done')));
+    const visitas = c.appts.filter(a=>ehLavagem(a) && !faltou(a) && (a.date<hoje || (a.date===hoje && a.status==='done')));
     const ult = visitas[visitas.length-1];
-    const prox = c.appts.find(a=>a.date>hoje || (a.date===hoje && a.status!=='done'));
+    const prox = c.appts.find(a=>!faltou(a) && (a.date>hoje || (a.date===hoje && a.status!=='done')));
     const carro = [...c.appts].reverse().map(a=>(a.services||[]).find(id=>svcById(id)?.main)).find(Boolean) || null;
     const mes = hoje.slice(0,7);
     return {
