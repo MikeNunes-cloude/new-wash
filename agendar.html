@@ -164,6 +164,8 @@
   .dcard-d.on{background:var(--red);border-color:var(--red)}
   .dcard-d.on .dow,.dcard-d.on .dmon{color:rgba(255,255,255,.85)}
   .dcard-d.bloq{opacity:.32;filter:grayscale(.4)}
+  .festa{border:1px solid var(--bordo);background:linear-gradient(135deg,rgba(193,18,31,.16),rgba(0,0,0,0));border-radius:14px;padding:16px 16px;text-align:left;line-height:1.55;font-size:14px;color:#fff}
+  .festa b{display:block;font-size:16px;margin-bottom:4px}
   .dcard-d.bloq.on{opacity:1;filter:none}
 
   .timegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
@@ -471,7 +473,15 @@ const WHATSAPP = '5535999186690';             // número oficial: (35) 99918-669
 /* Bloqueio temporário da agenda: datas ANTES desta ficam indisponíveis. A agenda reabre neste dia.
    Para liberar tudo de novo, deixe '' (string vazia). */
 const BLOQUEIO_ATE = '2026-11-30';
-const bloqueado = ds => !!BLOQUEIO_ATE && ds < BLOQUEIO_ATE;
+/* Dias fechados (recesso): a agenda não abre e aparece a mensagem. Para liberar, apague a linha do dia. */
+const FECHADOS = {
+  '2026-12-25': 'Feliz Natal! Que seu Natal seja cheio de paz e alegria ao lado de quem você ama. Estamos em recesso e voltamos a atender na segunda, 28/12.',
+  '2026-12-26': 'Feliz Natal! Que seu Natal seja cheio de paz e alegria ao lado de quem você ama. Estamos em recesso e voltamos a atender na segunda, 28/12.',
+  '2027-01-01': 'Feliz Ano Novo! Que 2027 venha cheio de saúde, paz e conquistas. Estamos em recesso e voltamos a atender na segunda, 04/01.',
+  '2027-01-02': 'Feliz Ano Novo! Que 2027 venha cheio de saúde, paz e conquistas. Estamos em recesso e voltamos a atender na segunda, 04/01.',
+};
+const bloqueado = ds => (!!BLOQUEIO_ATE && ds < BLOQUEIO_ATE) || !!FECHADOS[ds];
+const festaHtml = m => { const [t,...r]=m.split('! '); return `<div class="festa"><b>${t}!</b>${r.join('! ')}</div>`; };
 const BLOQUEIO_LABEL = BLOQUEIO_ATE ? BLOQUEIO_ATE.split('-').reverse().slice(0,2).join('/') : '';
 
 const SERVICES=[
@@ -587,6 +597,7 @@ function renderTimes(){
   const g=document.getElementById('timeGrid'); const hint=document.getElementById('timeHint');
   g.innerHTML='';
   if(!state.date){ hint.textContent='Escolha um dia para ver os horários livres.'; return; }
+  if(FECHADOS[state.date]){ hint.innerHTML=festaHtml(FECHADOS[state.date]); return; }
   if(bloqueado(state.date)){ hint.textContent=`Agenda fechada neste dia — reabrimos ${BLOQUEIO_LABEL}.`; return; }
   const agora=new Date(); const ehHoje=ymd(agora)===state.date;
   const minutosAgora=agora.getHours()*60+agora.getMinutes();
@@ -635,6 +646,7 @@ async function confirmar(){
   const obsTxt=document.getElementById('fObs').value.trim();
   if(!nome){ toast('Preencha seu nome'); document.getElementById('fNome').focus(); return; }
   if(!tel){ toast('Preencha seu WhatsApp'); document.getElementById('fTel').focus(); return; }
+  if(FECHADOS[state.date]){ toast('Estamos em recesso neste dia. Escolha outra data.'); return; }
   if(bloqueado(state.date)){ toast(`Agenda fechada até ${BLOQUEIO_LABEL}.`); return; }
 
   const btn=document.getElementById('confirmBtn');
