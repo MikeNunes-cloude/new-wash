@@ -360,6 +360,8 @@
   .pnav>button{width:42px;height:42px;flex:none;border-radius:12px;background:var(--surface);border:1px solid var(--line);color:#fff;font-size:20px;line-height:1}
   .pnav .pick{position:relative;flex:1;height:42px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:12px;background:var(--surface);border:1px solid var(--line);font-weight:800;font-size:14px;text-align:center;cursor:pointer}
   .pnav .pick input,.pnav .pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+  .festa{border:1px solid var(--bordo);background:linear-gradient(135deg,rgba(193,18,31,.16),rgba(0,0,0,0));border-radius:14px;padding:16px 16px;text-align:left;line-height:1.55;font-size:14px;color:#fff}
+  .festa b{display:block;font-size:16px;margin-bottom:4px}
   .per-datas{display:flex;gap:8px;margin:-8px 0 8px}
   .per-datas label{flex:1;min-width:0}
   .per-datas span{display:block;font-size:11px;font-weight:700;color:var(--muted);margin:0 0 5px 2px;text-transform:uppercase;letter-spacing:.06em}
@@ -1000,6 +1002,15 @@ const COST_CATS = [
 ];
 const DEFAULTS = { pin:'177042' };
 
+/* Dias fechados (recesso): a agenda não abre e aparece a mensagem. Para liberar, apague a linha do dia. */
+const FECHADOS = {
+  '2026-12-25': 'Feliz Natal! Que seu Natal seja cheio de paz e alegria ao lado de quem você ama. Estamos em recesso e voltamos a atender na segunda, 28/12.',
+  '2026-12-26': 'Feliz Natal! Que seu Natal seja cheio de paz e alegria ao lado de quem você ama. Estamos em recesso e voltamos a atender na segunda, 28/12.',
+  '2027-01-01': 'Feliz Ano Novo! Que 2027 venha cheio de saúde, paz e conquistas. Estamos em recesso e voltamos a atender na segunda, 04/01.',
+  '2027-01-02': 'Feliz Ano Novo! Que 2027 venha cheio de saúde, paz e conquistas. Estamos em recesso e voltamos a atender na segunda, 04/01.',
+};
+const festaHtml = m => { const [t,...r]=m.split('! '); return `<div class="festa"><b>${t}!</b>${r.join('! ')}</div>`; };
+
 /* horário de funcionamento por dia da semana — null = fechado
    (precisa bater com a landing agendar.html) */
 const HORARIOS = {
@@ -1208,7 +1219,7 @@ document.getElementById('dnPick').addEventListener('click', e=>{ try{ e.target.s
 
 /* ---------- SLOTS ---------- */
 function horarioDoDia(ds){
-  if(!ds) return null;
+  if(!ds || FECHADOS[ds]) return null;
   return HORARIOS[new Date(ds+'T12:00:00').getDay()] || null;
 }
 function timeSlots(ds){
@@ -1249,7 +1260,7 @@ function renderSlots(){
   const base = passado ? [] : timeSlots(dateStr);   // dia passado: mostra só o que teve
   const todos = [...new Set([...base, ...Object.keys(byTime)])].sort();
   if(!todos.length){
-    wrap.innerHTML = `<div style="text-align:center;color:var(--muted-2);padding:46px 20px;font-size:14px">${passado?'Nenhuma lavagem neste dia.':'Fechado neste dia.'}</div>`;
+    wrap.innerHTML = FECHADOS[dateStr] ? `<div style="padding:18px 0">${festaHtml(FECHADOS[dateStr])}</div>` : `<div style="text-align:center;color:var(--muted-2);padding:46px 20px;font-size:14px">${passado?'Nenhuma lavagem neste dia.':'Fechado neste dia.'}</div>`;
   }
   todos.forEach(t=>{
     const items = byTime[t]||[];
@@ -1373,7 +1384,7 @@ function renderTimeGrid(){
   const ds = bookState.date||ymd(selDate);
   const counts={}; apptsFor(ds).forEach(a=>counts[a.time]=(counts[a.time]||0)+1);
   const lista = timeSlots(ds);
-  if(!lista.length){ g.innerHTML='<div style="grid-column:1/-1;color:var(--muted-2);font-size:13px;padding:10px 2px">Fechado neste dia — escolha outra data.</div>'; return; }
+  if(!lista.length){ g.innerHTML = FECHADOS[ds] ? `<div style="grid-column:1/-1">${festaHtml(FECHADOS[ds])}</div>` : '<div style="grid-column:1/-1;color:var(--muted-2);font-size:13px;padding:10px 2px">Fechado neste dia — escolha outra data.</div>'; return; }
   lista.forEach(t=>{
     const b = document.createElement('button'); const busy=counts[t]||0;
     b.className='tslot'+(bookState.time===t?' on':'')+(busy?' busy':'');
